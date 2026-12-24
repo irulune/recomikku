@@ -1,5 +1,9 @@
 package eu.kanade.tachiyomi.ui.reader
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import eu.kanade.presentation.reader.ReaderSideRail
@@ -345,12 +349,23 @@ class ReaderActivity : BaseActivity() {
                     val total = remember(state.currentChapter) { runCatching { viewModel.getChapters().size }.getOrDefault(0) }
                     val number = state.currentChapter?.chapter?.chapter_number?.takeIf { it >= 0 }
                         ?.toString()?.removeSuffix(".0") ?: "?"
+                    // Hides itself after a few idle seconds; opening and closing the menu brings it back
+                    var railVisible by remember { mutableStateOf(true) }
+                    var touched by remember { mutableStateOf(0) }
+                    LaunchedEffect(state.currentChapter, state.autoScroll, touched) {
+                        railVisible = true
+                        delay(3.seconds)
+                        railVisible = false
+                    }
+                    AnimatedVisibility(railVisible, Modifier.align(Alignment.TopEnd), fadeIn(), fadeOut()) {
                     ReaderChapterPill(
                         label = "Ch.$number / $total",
                         onPrevious = ::loadPreviousChapter.takeIf { state.viewerChapters?.prevChapter != null },
                         onNext = ::loadNextChapter.takeIf { state.viewerChapters?.nextChapter != null },
-                        modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp),
+                        modifier = Modifier.safeDrawingPadding().padding(8.dp),
                     )
+                    }
+                    AnimatedVisibility(railVisible, Modifier.align(Alignment.CenterEnd), fadeIn(), fadeOut()) {
                     ReaderSideRail(
                         autoScrolling = state.autoScroll,
                         onHome = {
@@ -363,6 +378,7 @@ class ReaderActivity : BaseActivity() {
                         onComments = ::openChapterInWebView.takeIf { viewModel.getSource() is HttpSource },
                         onChapterList = viewModel::openChapterListDialog,
                         onFullscreen = {
+                            touched++
                             val on = !readerPreferences.fullscreen.get()
                             readerPreferences.fullscreen.set(on)
                             if (on) {
@@ -377,8 +393,9 @@ class ReaderActivity : BaseActivity() {
                         },
                         onSettings = viewModel::openSettingsDialog,
                         onHelp = { help = true },
-                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
+                        modifier = Modifier.padding(end = 8.dp),
                     )
+                    }
                     if (help) {
                         AlertDialog(
                             onDismissRequest = { help = false },
