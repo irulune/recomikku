@@ -1,8 +1,9 @@
 package eu.kanade.tachiyomi.ui.reader
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import eu.kanade.presentation.reader.ReaderSideRail
 import eu.kanade.presentation.reader.ReaderChapterPill
-import androidx.compose.foundation.layout.safeDrawingPadding
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.assist.AssistContent
