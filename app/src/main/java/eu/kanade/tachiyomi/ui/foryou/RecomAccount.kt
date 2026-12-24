@@ -108,14 +108,14 @@ object RecomAuth {
         val request = Request.Builder().url(SUPABASE + path).header("apikey", KEY)
         token?.let { request.header("Authorization", "Bearer $it") }
         body?.let { request.post(it.toString().toRequestBody("application/json".toMediaType())) }
-        Injekt.get<NetworkHelper>().client.newCall(request.build()).execute().use { response ->
+        return Injekt.get<NetworkHelper>().client.newCall(request.build()).execute().use { response ->
             val text = response.body.string()
             check(response.isSuccessful) {
                 val error = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
                 (error?.get("msg") ?: error?.get("error_description"))?.jsonPrimitive?.content
                     ?: "HTTP ${response.code}"
             }
-            return text
+            text
         }
     }
 
