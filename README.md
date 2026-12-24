@@ -6,11 +6,11 @@
 
 **Read your manga, and always know what to read next.**
 
-[**Download for Android**](https://recom-psi.vercel.app/download)
+[**Download for Android**](https://getrecom.vercel.app/download)
 
 </div>
 
-Recomikku is an unofficial fork of [Komikku](https://github.com/komikku-app/komikku) with recommendations from [Recom](https://recom-psi.vercel.app) built in.
+Recomikku is an unofficial fork of [Komikku](https://github.com/komikku-app/komikku) with recommendations from [Recom](https://getrecom.vercel.app) built in.
 
 ## What's different
 
@@ -27,14 +27,14 @@ Everything else comes from Komikku: sources through extensions, library categori
 
 ## Install
 
-1. Get the APK from the [download page](https://recom-psi.vercel.app/download) or [Releases](https://github.com/irulune/recomikku/releases/latest).
+1. Get the APK from the [download page](https://getrecom.vercel.app/download) or [Releases](https://github.com/irulune/recomikku/releases/latest).
 2. Open it and allow your browser to install apps.
 
 Requires Android 8.0 or newer. If Android refuses to install an update over an older build, back up first (More, Data and storage), uninstall, install the new one and restore.
 
 ## Privacy
 
-The For you tab sends your library's genres and AniList ids to recom-psi.vercel.app. While signed in, the titles you have read and your latest chapter are sent too. If you sign in with email, the app sends your email and password to Recom's sign-in service (hosted on Supabase) and keeps the session cookie, not your password. The setup screen loads popular covers from AniList.
+The For you tab sends your library's genres and AniList ids to recom-psi.vercel.app (Recom's earlier address). While signed in, the titles you have read and your latest chapter are sent too. If you sign in with email, the app sends your email and password to Recom's sign-in service (hosted on Supabase) and keeps the session cookie, not your password. The setup screen loads popular covers from AniList.
 
 ## Build
 
