@@ -28,7 +28,15 @@ import java.util.concurrent.ConcurrentHashMap
 private const val SITE = "https://recom-psi.vercel.app"
 private const val ANILIST = 2L
 
-private data class Progress(val anilistId: Long?, val title: String, val chapter: Int, val done: Boolean)
+private data class Progress(
+    val anilistId: Long?,
+    val title: String,
+    val chapter: Int,
+    val done: Boolean,
+    val chapters: List<ChapterState>,
+)
+
+private data class ChapterState(val number: Double, val finished: Boolean, val page: Long)
 
 /** Sends reading progress to the signed-in Recom account. Does nothing when signed out. */
 object RecomSync {
@@ -46,7 +54,7 @@ object RecomSync {
         .any { it.name.startsWith("sb-") && "auth-token" in it.name }
 
     /** [justRead] covers the chapter that may not be saved to the database yet. */
-    suspend fun push(manga: Manga, justRead: Double) = withIOContext {
+    suspend fun push(manga: Manga, justRead: Double? = null) = withIOContext {
         runCatching {
             if (signedIn()) send(listOfNotNull(progress(manga, justRead)))
         }
@@ -56,7 +64,7 @@ object RecomSync {
         runCatching {
             if (signedIn()) {
                 val library = Injekt.get<GetLibraryManga>().await()
-                send(library.filter { it.hasStarted }.mapNotNull { progress(it.manga, null) })
+                send(library.mapNotNull { progress(it.manga, null) })
             }
         }
     }
@@ -64,14 +72,23 @@ object RecomSync {
     private suspend fun progress(manga: Manga, justRead: Double?): Progress? {
         val chapters = Injekt.get<GetChaptersByMangaId>().await(manga.id)
         val read = chapters.filter { it.read }.map { it.chapterNumber } + listOfNotNull(justRead)
-        val latest = read.maxOrNull() ?: return null
+        val states = chapters
+            .filter { it.chapterNumber >= 0 }
+            .groupBy { it.chapterNumber }
+            .mapNotNull { (number, copies) ->
+                val finished = number == justRead || copies.any { it.read }
+                val page = copies.maxOf { it.lastPageRead }
+                if (finished || page > 0) ChapterState(number, finished, if (finished) 0 else page + 1) else null
+            }
+        if (read.isEmpty() && states.isEmpty()) return null
+        val latest = read.maxOrNull() ?: 0.0
         val last = chapters.maxOfOrNull { it.chapterNumber } ?: latest
         val finished = manga.status == SManga.COMPLETED.toLong() ||
             manga.status == SManga.PUBLISHING_FINISHED.toLong()
         val anilistId = Injekt.get<GetTracks>().await()
             .firstOrNull { it.mangaId == manga.id && it.trackerId == ANILIST }
             ?.remoteId
-        return Progress(anilistId, manga.title, latest.toInt().coerceAtLeast(0), finished && latest >= last)
+        return Progress(anilistId, manga.title, latest.toInt().coerceAtLeast(0), finished && read.isNotEmpty() && latest >= last, states)
     }
 
     private suspend fun send(items: List<Progress>) = mutex.withLock {
@@ -84,6 +101,15 @@ object RecomSync {
                             put("title", item.title)
                             put("chapter", item.chapter)
                             put("done", item.done)
+                            putJsonArray("chapters") {
+                                item.chapters.forEach {
+                                    addJsonObject {
+                                        put("number", it.number)
+                                        put("finished", it.finished)
+                                        put("page", it.page)
+                                    }
+                                }
+                            }
                         }
                     }
                 }

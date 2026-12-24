@@ -919,6 +919,9 @@ class ReaderViewModel @JvmOverloads constructor(
             chapterReadStartTime = null
 
             upsertHistory.await(HistoryUpdate(chapterId, endTime, sessionReadDuration))
+            // KMK -->
+            manga?.let { current -> viewModelScope.launchNonCancellable { RecomSync.push(current) } }
+            // KMK <--
         }
     }
 
