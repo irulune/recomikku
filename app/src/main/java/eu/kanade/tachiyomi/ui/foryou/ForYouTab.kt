@@ -128,8 +128,10 @@ data object ForYouTab : Tab {
         var attempt by remember { mutableIntStateOf(0) }
 
         LaunchedEffect(attempt) {
-            if (attempt == 0 && cached != null) return@LaunchedEffect
+            if (attempt == 0 && cached != null && !RecomSync.dirty) return@LaunchedEffect
             failed = false
+            RecomSync.pushLibrary()
+            RecomSync.dirty = false
             runCatching { loadPicks() }
                 .onSuccess {
                     cached = it
@@ -168,6 +170,16 @@ data object ForYouTab : Tab {
                     )
                 }
                 result?.let { item { Account(it, openRecom) } }
+                if (result?.signedIn == true) {
+                    item {
+                        Text(
+                            "Your reading syncs to Recom",
+                            Modifier.padding(horizontal = 20.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 if (failed) {
                     item { Text("Couldn’t load picks. Check your connection and refresh.", Modifier.padding(20.dp)) }
                 } else if (shelves == null) {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -23,7 +24,6 @@ import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -119,7 +119,7 @@ fun MoreScreen(
                 )
             }
 
-            item { HorizontalDivider() }
+            item { Spacer(Modifier.height(20.dp)) }
 
             // SY -->
             if (!showNavUpdates) {
@@ -215,7 +215,7 @@ fun MoreScreen(
             }
             // SY <--
 
-            item { HorizontalDivider() }
+            item { Spacer(Modifier.height(20.dp)) }
 
             item {
                 TextPreferenceWidget(
