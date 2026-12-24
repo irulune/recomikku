@@ -193,7 +193,7 @@ data object ForYouTab : Tab {
                     item { Text("No picks yet. Add a few titles to your library, then refresh.", Modifier.padding(20.dp)) }
                 }
                 if (hero != null) {
-                    item { HeroPick(hero) { navigator.push(GlobalSearchScreen(hero.title)) } }
+                    item { HeroPick(hero) { navigator.push(GlobalSearchScreen(hero.title, offerExtensions = true)) } }
                 }
                 items(shelves.orEmpty()) { shelf ->
                     val picks = shelf.items.filter { it.id != hero?.id }
@@ -208,7 +208,7 @@ data object ForYouTab : Tab {
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         items(picks, key = { it.id }) { pick ->
-                            PickCard(pick) { navigator.push(GlobalSearchScreen(pick.title)) }
+                            PickCard(pick) { navigator.push(GlobalSearchScreen(pick.title, offerExtensions = true)) }
                         }
                     }
                 }

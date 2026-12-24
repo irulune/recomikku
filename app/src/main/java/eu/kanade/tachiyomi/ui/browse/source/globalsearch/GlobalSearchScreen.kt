@@ -7,6 +7,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalHapticFeedback
 import cafe.adriel.voyager.core.model.rememberScreenModel
@@ -18,12 +19,17 @@ import eu.kanade.presentation.browse.components.BulkFavoriteDialogs
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.ui.browse.BulkFavoriteScreenModel
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
+import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
+import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.screens.LoadingScreen
 
 class GlobalSearchScreen(
     val searchQuery: String = "",
     private val extensionFilter: String? = null,
+    // KMK -->
+    private val offerExtensions: Boolean = false,
+    // KMK <--
 ) : Screen() {
 
     @Composable
@@ -42,6 +48,9 @@ class GlobalSearchScreen(
             )
         }
         val state by screenModel.state.collectAsState()
+        // KMK -->
+        val scope = rememberCoroutineScope()
+        // KMK <--
         var showSingleLoadingScreen by remember {
             mutableStateOf(searchQuery.isNotEmpty() && !extensionFilter.isNullOrEmpty() && state.total == 1)
         }
@@ -108,6 +117,13 @@ class GlobalSearchScreen(
                 // KMK -->
                 bulkFavoriteScreenModel = bulkFavoriteScreenModel,
                 hasPinnedSources = screenModel.hasPinnedSources(),
+                onOpenExtensions = {
+                    scope.launch {
+                        navigator.popUntilRoot()
+                        HomeScreen.openTab(HomeScreen.Tab.Browse(toExtensions = true))
+                    }
+                    Unit
+                }.takeIf { offerExtensions },
                 // KMK <--
             )
         }
