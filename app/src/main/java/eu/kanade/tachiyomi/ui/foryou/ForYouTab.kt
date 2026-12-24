@@ -1,6 +1,17 @@
 package eu.kanade.tachiyomi.ui.foryou
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,9 +25,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +49,7 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
+import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.add
@@ -54,7 +66,8 @@ import tachiyomi.presentation.core.components.material.Scaffold
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-private const val FOR_YOU_URL = "https://recom-psi.vercel.app/api/for-you"
+private const val RECOM_URL = "https://recom-psi.vercel.app"
+private const val FOR_YOU_URL = "$RECOM_URL/api/for-you"
 private const val ANILIST_TRACKER = 2L
 
 @Serializable
@@ -64,12 +77,16 @@ private data class Pick(val id: Long, val title: String, val cover: String)
 private data class Shelf(val name: String, val items: List<Pick>)
 
 @Serializable
-private data class ForYou(val shelves: List<Shelf>)
+private data class ForYou(
+    val shelves: List<Shelf>,
+    val signedIn: Boolean = false,
+    val needsTaste: Boolean = false,
+)
 
 private val json = Json { ignoreUnknownKeys = true }
 
 /** Sends only genres and AniList ids from the library, and hides titles already in it. */
-private suspend fun loadPicks(): List<Shelf> = withIOContext {
+private suspend fun loadPicks(): ForYou = withIOContext {
     val library = Injekt.get<GetLibraryManga>().await()
     val ids = Injekt.get<GetTracks>().await().filter { it.trackerId == ANILIST_TRACKER }.map { it.remoteId }
     val body = buildJsonObject {
@@ -80,8 +97,12 @@ private suspend fun loadPicks(): List<Shelf> = withIOContext {
     val owned = library.map { it.manga.title.lowercase() }.toSet()
     Injekt.get<NetworkHelper>().client.newCall(request).execute().use { response ->
         check(response.isSuccessful) { "HTTP ${response.code}" }
-        json.decodeFromString<ForYou>(response.body.string()).shelves
-            .map { shelf -> shelf.copy(items = shelf.items.filter { it.title.lowercase() !in owned }) }
+        val result = json.decodeFromString<ForYou>(response.body.string())
+        result.copy(
+            shelves = result.shelves.map { shelf ->
+                shelf.copy(items = shelf.items.filter { it.title.lowercase() !in owned })
+            },
+        )
     }
 }
 
@@ -89,7 +110,7 @@ data object ForYouTab : Tab {
     @Suppress("unused")
     private fun readResolve(): Any = ForYouTab
 
-    private var cached: List<Shelf>? = null
+    private var cached: ForYou? = null
 
     override val options: TabOptions
         @Composable
@@ -102,7 +123,7 @@ data object ForYouTab : Tab {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        var shelves by remember { mutableStateOf(cached) }
+        var result by remember { mutableStateOf(cached) }
         var failed by remember { mutableStateOf(false) }
         var attempt by remember { mutableIntStateOf(0) }
 
@@ -112,57 +133,147 @@ data object ForYouTab : Tab {
             runCatching { loadPicks() }
                 .onSuccess {
                     cached = it
-                    shelves = it
+                    result = it
                 }
                 .onFailure { failed = true }
         }
 
+        val shelves = result?.shelves
+        // Drop the cache so the tab reloads with the new session after leaving Recom.
+        val openRecom = { path: String ->
+            cached = null
+            navigator.push(WebViewScreen(url = RECOM_URL + path, initialTitle = "Recom"))
+        }
+        val hero = shelves?.firstOrNull { it.items.isNotEmpty() }?.items?.first()
+
         Scaffold(
-            topBar = { scrollBehavior -> AppBar(title = "For you", scrollBehavior = scrollBehavior) },
+            topBar = { scrollBehavior ->
+                AppBar(
+                    title = null,
+                    scrollBehavior = scrollBehavior,
+                    actions = {
+                        IconButton(onClick = { attempt++ }) {
+                            Icon(Icons.Outlined.Refresh, contentDescription = "Refresh picks")
+                        }
+                    },
+                )
+            },
         ) { padding ->
             LazyColumn(contentPadding = padding) {
                 item {
-                    TextButton(onClick = { attempt++ }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                        Text("Refresh picks")
-                    }
+                    Text(
+                        "For you",
+                        Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.headlineLarge,
+                    )
                 }
+                result?.let { item { Account(it, openRecom) } }
                 if (failed) {
-                    item { Text("Couldn’t load picks. Check your connection and refresh.", Modifier.padding(16.dp)) }
+                    item { Text("Couldn’t load picks. Check your connection and refresh.", Modifier.padding(20.dp)) }
                 } else if (shelves == null) {
-                    item { CircularProgressIndicator(Modifier.padding(16.dp)) }
+                    item {
+                        Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                } else if (hero == null) {
+                    item { Text("No picks yet. Add a few titles to your library, then refresh.", Modifier.padding(20.dp)) }
+                }
+                if (hero != null) {
+                    item { HeroPick(hero) { navigator.push(GlobalSearchScreen(hero.title)) } }
                 }
                 items(shelves.orEmpty()) { shelf ->
-                    Text(shelf.name, Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
+                    val picks = shelf.items.filter { it.id != hero?.id }
+                    if (picks.isEmpty()) return@items
+                    Text(
+                        shelf.name,
+                        Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 12.dp),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        items(shelf.items, key = { it.id }) { pick ->
-                            Column(
-                                Modifier
-                                    .width(120.dp)
-                                    .clickable { navigator.push(GlobalSearchScreen(pick.title)) },
-                            ) {
-                                AsyncImage(
-                                    model = pick.cover,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(2f / 3f)
-                                        .clip(MaterialTheme.shapes.medium),
-                                )
-                                Text(
-                                    pick.title,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
+                        items(picks, key = { it.id }) { pick ->
+                            PickCard(pick) { navigator.push(GlobalSearchScreen(pick.title)) }
                         }
                     }
                 }
+                item { Spacer(Modifier.height(24.dp)) }
             }
         }
+    }
+}
+
+@Composable
+private fun Account(result: ForYou, open: (String) -> Unit) {
+    val links = when {
+        !result.signedIn -> listOf("Sign in to Recom" to "/login", "Create account" to "/signup")
+        result.needsTaste -> listOf("Finish your taste setup" to "/onboarding")
+        else -> listOf("Discover" to "/discover", "Library" to "/library", "Profile" to "/profile")
+    }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(links) { (label, path) ->
+            FilledTonalButton(onClick = { open(path) }) { Text(label) }
+        }
+    }
+}
+
+@Composable
+private fun HeroPick(pick: Pick, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .fillMaxWidth()
+            .aspectRatio(4f / 5f)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick),
+    ) {
+        AsyncImage(
+            model = pick.cover,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize(),
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.9f))),
+        )
+        Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+            Text("Top pick", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelLarge)
+            Text(
+                pick.title,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.headlineMedium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PickCard(pick: Pick, onClick: () -> Unit) {
+    Column(Modifier.width(148.dp).clickable(onClick = onClick)) {
+        AsyncImage(
+            model = pick.cover,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(MaterialTheme.shapes.medium),
+        )
+        Text(
+            pick.title,
+            Modifier.padding(top = 8.dp),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
