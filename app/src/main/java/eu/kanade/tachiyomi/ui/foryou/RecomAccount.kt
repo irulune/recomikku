@@ -334,6 +334,8 @@ class CloudLibraryScreen : Screen {
         var message by remember { mutableStateOf<String?>(null) }
         var signedOut by remember { mutableStateOf(false) }
         var filter by remember { mutableStateOf<String?>(null) }
+        var syncing by remember { mutableStateOf(false) }
+        var synced by remember { mutableStateOf<String?>(null) }
 
         LaunchedEffect(Unit) {
             runCatching { RecomAuth.library() }
@@ -353,6 +355,21 @@ class CloudLibraryScreen : Screen {
                     actions = {
                         if (titles != null) {
                             TextButton(
+                                enabled = !syncing,
+                                onClick = {
+                                    syncing = true
+                                    scope.launch {
+                                        synced = runCatching { RecomImport.run(again = true) }.getOrNull()
+                                            ?.let {
+                                                "Added ${it.added} to your library. " +
+                                                    "${it.missing} not found in your sources."
+                                            }
+                                            ?: "Couldn’t sync. Try again."
+                                        syncing = false
+                                    }
+                                },
+                            ) { Text(if (syncing) "Syncing…" else "Sync to app") }
+                            TextButton(
                                 onClick = {
                                     RecomAuth.signOut()
                                     RecomSync.forgetSent()
@@ -366,6 +383,7 @@ class CloudLibraryScreen : Screen {
             },
         ) { padding ->
             Column(Modifier.padding(padding)) {
+                synced?.let { Text(it, Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
                 val list = titles
                 when {
                     signedOut -> Button(onClick = { navigator.replace(LoginScreen()) }, Modifier.padding(20.dp)) {

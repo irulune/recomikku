@@ -184,6 +184,7 @@ data object ForYouTab : Tab {
 
         // Releases the splash screen now that this is the first tab.
         LaunchedEffect(Unit) { (context as? MainActivity)?.ready = true }
+        LaunchedEffect(Unit) { RecomImport.start() }
 
         LaunchedEffect(attempt) {
             if (attempt == 0 && cached != null && !RecomSync.dirty) return@LaunchedEffect

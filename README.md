@@ -17,6 +17,8 @@ Recomikku is an unofficial fork of [Komikku](https://github.com/komikku-app/komi
 - **For you first**: the app opens on a cinematic screen with a rotating billboard, a numbered top shelf and more picks based on your library and taste. Tap a title to preview it and find it on your sources.
 - **Guided setup**: sign in or skip, pick the genres, art styles and tropes you like, then choose storage and permissions, with smooth spring animations.
 - **Recom account**: sign in or sign up with email in the app, or use AniList. Your cloud library and profile come with you.
+- **Website library in the app**: while signed in, titles from your Recom library are added to the app library when an installed source has an exact title match. Use Sync to app in Cloud library to run it again.
+- **Tablet layouts**: pages are centered or widened to suit large screens.
 - **Explore**: search built into the app.
 - **Reading sync**: while signed in, finished chapters update your Recom library and shape your picks. AniList-tracked titles match reliably; others need an exact title match. A series is marked completed when the source says it has ended and you have read the last chapter. Incognito reading is not sent.
 - **Recom look**: a new open-book icon, navy and gold dark theme, rounded covers and a simpler four-tab layout.
