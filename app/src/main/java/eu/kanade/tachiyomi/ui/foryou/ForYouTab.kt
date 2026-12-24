@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -78,6 +79,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -88,6 +90,7 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppTitle
 import eu.kanade.presentation.components.UpdatesButton
 import eu.kanade.presentation.util.Tab
+import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -220,6 +223,7 @@ data object ForYouTab : Tab {
         val solid by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || result == null } }
 
         Scaffold(
+            tabletMaxWidth = Dp.Unspecified,
             topBar = {
                 val background = MaterialTheme.colorScheme.background
                 AppBar(
@@ -275,7 +279,7 @@ data object ForYouTab : Tab {
                             item { Text(stringResource(KMR.strings.for_you_empty), Modifier.padding(padding).padding(20.dp)) }
                         } else {
                             item {
-                                val height = Modifier.fillParentMaxHeight(0.75f)
+                                val height = Modifier.fillParentMaxHeight(if (isTabletUi()) 0.65f else 0.75f)
                                 Billboard(shelves.first().items.take(5), selected != null, height) { selected = it }
                             }
                         }
@@ -365,12 +369,14 @@ private fun Billboard(picks: List<Pick>, paused: Boolean, modifier: Modifier, on
         zoom.snapTo(1f)
         if (motion) zoom.animateTo(1.08f, tween(6_500, easing = LinearEasing))
     }
+    val tablet = isTabletUi()
     HorizontalPager(pager, modifier) { page ->
         val pick = picks[page]
         Box(Modifier.fillMaxSize().clipToBounds().pressable { onSelect(pick) }) {
             Cover(
                 pick,
                 Modifier.matchParentSize().graphicsLayer {
+                    alpha = if (tablet) 0.35f else 1f
                     val s = if (page == pager.settledPage) zoom.value else 1f
                     scaleX = s
                     scaleY = s
@@ -380,7 +386,14 @@ private fun Billboard(picks: List<Pick>, paused: Boolean, modifier: Modifier, on
                 Modifier.matchParentSize()
                     .background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(0.92f))),
             )
-            Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+            if (tablet) {
+                Cover(
+                    pick,
+                    Modifier.align(Alignment.CenterEnd).padding(end = 48.dp).fillMaxHeight(0.75f)
+                        .aspectRatio(2f / 3f, matchHeightConstraintsFirst = true).clip(RoundedCornerShape(20.dp)),
+                )
+            }
+            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(if (tablet) 0.5f else 1f).padding(20.dp)) {
                 Text(
                     stringResource(KMR.strings.for_you_top_pick),
                     color = MaterialTheme.colorScheme.primary,
@@ -432,7 +445,7 @@ private fun ShelfRow(shelf: Shelf, ranked: Boolean, modifier: Modifier, onSelect
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    Column(Modifier.width(118.dp).pressable { onSelect(pick) }) {
+                    Column(Modifier.width(if (isTabletUi()) 160.dp else 118.dp).pressable { onSelect(pick) }) {
                         Cover(pick, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)))
                         Text(
                             pick.title,
@@ -465,10 +478,11 @@ private fun Skeleton(modifier: Modifier) {
         end = Offset(shift, 300f),
     )
     Column(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(4f / 5f).clip(RoundedCornerShape(24.dp)).background(brush))
+        val ratio = if (isTabletUi()) 2f else 4f / 5f
+        Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(24.dp)).background(brush))
         Box(Modifier.padding(top = 36.dp).size(180.dp, 22.dp).clip(RoundedCornerShape(8.dp)).background(brush))
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-            repeat(3) {
+            repeat(if (isTabletUi()) 6 else 3) {
                 Box(Modifier.weight(1f).aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)).background(brush))
             }
         }

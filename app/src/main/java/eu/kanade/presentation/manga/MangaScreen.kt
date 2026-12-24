@@ -110,6 +110,10 @@ import exh.ui.metadata.adapters.LanraragiDescription
 import exh.ui.metadata.adapters.MangaDexDescription
 import exh.ui.metadata.adapters.NHentaiDescription
 import exh.ui.metadata.adapters.PururinDescription
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import kotlin.math.roundToInt
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.service.missingChaptersCount
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -129,10 +133,6 @@ import tachiyomi.presentation.core.util.shouldExpandFAB
 import tachiyomi.source.local.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.time.Instant
-import java.time.ZoneId
-import java.time.ZonedDateTime
-import kotlin.math.roundToInt
 
 @Composable
 fun MangaScreen(
@@ -454,6 +454,7 @@ private fun MangaScreenSmallImpl(
     }
 
     Scaffold(
+            tabletMaxWidth = Dp.Unspecified,
         topBar = {
             val selectedChapterCount: Int = remember(chapters) {
                 chapters.count { it.selected }
@@ -918,6 +919,7 @@ private fun MangaScreenLargeImpl(
     }
 
     Scaffold(
+            tabletMaxWidth = Dp.Unspecified,
         topBar = {
             val selectedChapterCount = remember(chapters) {
                 chapters.count { it.selected }

@@ -34,16 +34,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
+import java.util.Base64
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -67,7 +70,6 @@ import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.presentation.core.components.material.Scaffold
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.util.Base64
 
 private const val SITE = "https://recom-psi.vercel.app"
 private const val SUPABASE = "https://tctufwyzazypjzwwioip.supabase.co"
@@ -259,6 +261,7 @@ class LoginScreen(private val startOnSignUp: Boolean = false) : Screen {
         }
 
         Scaffold(
+            tabletMaxWidth = 480.dp,
             topBar = {
                 AppBar(title = if (create) "Create account" else "Sign in", navigateUp = { navigator.pop() })
             },
@@ -342,6 +345,7 @@ class CloudLibraryScreen : Screen {
         }
 
         Scaffold(
+            tabletMaxWidth = Dp.Unspecified,
             topBar = {
                 AppBar(
                     title = "Cloud library",
@@ -388,7 +392,7 @@ class CloudLibraryScreen : Screen {
                         val shown = list.filter { filter == null || it.status == filter }
                         if (shown.isEmpty()) Text("Nothing here yet.", Modifier.padding(20.dp))
                         LazyVerticalGrid(
-                            GridCells.Adaptive(104.dp),
+                            GridCells.Adaptive(if (isTabletUi()) 150.dp else 104.dp),
                             contentPadding = PaddingValues(16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
