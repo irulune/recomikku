@@ -1,6 +1,17 @@
 package eu.kanade.tachiyomi.ui.foryou
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,7 +27,6 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -117,52 +127,118 @@ data object ForYouTab : Tab {
                 .onFailure { failed = true }
         }
 
+        val hero = shelves?.firstOrNull { it.items.isNotEmpty() }?.items?.first()
+
         Scaffold(
-            topBar = { scrollBehavior -> AppBar(title = "For you", scrollBehavior = scrollBehavior) },
+            topBar = { scrollBehavior ->
+                AppBar(
+                    title = null,
+                    scrollBehavior = scrollBehavior,
+                    actions = {
+                        IconButton(onClick = { attempt++ }) {
+                            Icon(Icons.Outlined.Refresh, contentDescription = "Refresh picks")
+                        }
+                    },
+                )
+            },
         ) { padding ->
             LazyColumn(contentPadding = padding) {
                 item {
-                    TextButton(onClick = { attempt++ }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                        Text("Refresh picks")
-                    }
+                    Text(
+                        "For you",
+                        Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.headlineLarge,
+                    )
                 }
                 if (failed) {
-                    item { Text("Couldn’t load picks. Check your connection and refresh.", Modifier.padding(16.dp)) }
+                    item { Text("Couldn’t load picks. Check your connection and refresh.", Modifier.padding(20.dp)) }
                 } else if (shelves == null) {
-                    item { CircularProgressIndicator(Modifier.padding(16.dp)) }
+                    item {
+                        Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                } else if (hero == null) {
+                    item { Text("No picks yet. Add a few titles to your library, then refresh.", Modifier.padding(20.dp)) }
+                }
+                if (hero != null) {
+                    item { HeroPick(hero) { navigator.push(GlobalSearchScreen(hero.title)) } }
                 }
                 items(shelves.orEmpty()) { shelf ->
-                    Text(shelf.name, Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
+                    val picks = shelf.items.filter { it.id != hero?.id }
+                    if (picks.isEmpty()) return@items
+                    Text(
+                        shelf.name,
+                        Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 12.dp),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        items(shelf.items, key = { it.id }) { pick ->
-                            Column(
-                                Modifier
-                                    .width(120.dp)
-                                    .clickable { navigator.push(GlobalSearchScreen(pick.title)) },
-                            ) {
-                                AsyncImage(
-                                    model = pick.cover,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(2f / 3f)
-                                        .clip(MaterialTheme.shapes.medium),
-                                )
-                                Text(
-                                    pick.title,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
+                        items(picks, key = { it.id }) { pick ->
+                            PickCard(pick) { navigator.push(GlobalSearchScreen(pick.title)) }
                         }
                     }
                 }
+                item { Spacer(Modifier.height(24.dp)) }
             }
         }
+    }
+}
+
+@Composable
+private fun HeroPick(pick: Pick, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .fillMaxWidth()
+            .aspectRatio(4f / 5f)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick),
+    ) {
+        AsyncImage(
+            model = pick.cover,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize(),
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.9f))),
+        )
+        Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+            Text("Top pick", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelLarge)
+            Text(
+                pick.title,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.headlineMedium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PickCard(pick: Pick, onClick: () -> Unit) {
+    Column(Modifier.width(148.dp).clickable(onClick = onClick)) {
+        AsyncImage(
+            model = pick.cover,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(MaterialTheme.shapes.medium),
+        )
+        Text(
+            pick.title,
+            Modifier.padding(top = 8.dp),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }

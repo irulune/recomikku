@@ -2,9 +2,11 @@ name: Build Recomikku
 on:
   push:
     branches: [master]
+  pull_request:
+    branches: [master]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -17,8 +19,26 @@ jobs:
           java-version-file: .github/.java-version
           distribution: temurin
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      # Optional: a fixed debug keystore lets new builds install over old ones.
+      - name: Restore signing key
+        env:
+          KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            mkdir -p "$HOME/.android"
+            echo "$KEYSTORE" | base64 -d > "$HOME/.android/debug.keystore"
+          fi
       - run: ./gradlew assemblePreview
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: Recomikku-arm64
           path: app/build/outputs/apk/preview/*arm64-v8a*.apk
+      - name: Publish release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir dist
+          cp app/build/outputs/apk/preview/*arm64-v8a*.apk dist/Recomikku-arm64.apk
+          cp app/build/outputs/apk/preview/*universal*.apk dist/Recomikku-universal.apk
+          gh release create "build-${{ github.run_number }}" dist/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Recomikku build ${{ github.run_number }}" --notes "Android 8.0 or newer. Use the arm64 file on most phones."
