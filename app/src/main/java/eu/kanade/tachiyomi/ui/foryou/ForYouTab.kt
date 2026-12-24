@@ -1,32 +1,29 @@
 package eu.kanade.tachiyomi.ui.foryou
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,8 +32,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,7 +63,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.track.interactor.GetTracks
+import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -116,7 +119,7 @@ data object ForYouTab : Tab {
         @Composable
         get() = TabOptions(
             index = 5u,
-            title = "For you",
+            title = stringResource(KMR.strings.for_you),
             icon = rememberVectorPainter(Icons.Outlined.AutoAwesome),
         )
 
@@ -144,6 +147,7 @@ data object ForYouTab : Tab {
         // Drop the cache so the tab reloads with the new session after leaving Recom.
         val openRecom = { path: String ->
             cached = null
+            RecomSync.forgetSent()
             navigator.push(WebViewScreen(url = RECOM_URL + path, initialTitle = "Recom"))
         }
         val hero = shelves?.firstOrNull { it.items.isNotEmpty() }?.items?.first()
@@ -155,7 +159,10 @@ data object ForYouTab : Tab {
                     scrollBehavior = scrollBehavior,
                     actions = {
                         IconButton(onClick = { attempt++ }) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = "Refresh picks")
+                            Icon(
+                                Icons.Outlined.Refresh,
+                                contentDescription = stringResource(KMR.strings.for_you_refresh),
+                            )
                         }
                     },
                 )
@@ -164,7 +171,7 @@ data object ForYouTab : Tab {
             LazyColumn(contentPadding = padding) {
                 item {
                     Text(
-                        "For you",
+                        stringResource(KMR.strings.for_you),
                         Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.headlineLarge,
                     )
@@ -173,7 +180,7 @@ data object ForYouTab : Tab {
                 if (result?.signedIn == true) {
                     item {
                         Text(
-                            "Your reading syncs to Recom",
+                            stringResource(KMR.strings.for_you_synced),
                             Modifier.padding(horizontal = 20.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -181,7 +188,7 @@ data object ForYouTab : Tab {
                     }
                 }
                 if (failed) {
-                    item { Text("Couldn’t load picks. Check your connection and refresh.", Modifier.padding(20.dp)) }
+                    item { Text(stringResource(KMR.strings.for_you_load_error), Modifier.padding(20.dp)) }
                 } else if (shelves == null) {
                     item {
                         Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
@@ -189,10 +196,10 @@ data object ForYouTab : Tab {
                         }
                     }
                 } else if (hero == null) {
-                    item { Text("No picks yet. Add a few titles to your library, then refresh.", Modifier.padding(20.dp)) }
+                    item { Text(stringResource(KMR.strings.for_you_empty), Modifier.padding(20.dp)) }
                 }
                 if (hero != null) {
-                    item { HeroPick(hero) { navigator.push(GlobalSearchScreen(hero.title)) } }
+                    item { HeroPick(hero) { navigator.push(GlobalSearchScreen(hero.title, offerExtensions = true)) } }
                 }
                 items(shelves.orEmpty()) { shelf ->
                     val picks = shelf.items.filter { it.id != hero?.id }
@@ -203,11 +210,11 @@ data object ForYouTab : Tab {
                         style = MaterialTheme.typography.titleLarge,
                     )
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         items(picks, key = { it.id }) { pick ->
-                            PickCard(pick) { navigator.push(GlobalSearchScreen(pick.title)) }
+                            PickCard(pick) { navigator.push(GlobalSearchScreen(pick.title, offerExtensions = true)) }
                         }
                     }
                 }
@@ -220,16 +227,23 @@ data object ForYouTab : Tab {
 @Composable
 private fun Account(result: ForYou, open: (String) -> Unit) {
     val links = when {
-        !result.signedIn -> listOf("Sign in to Recom" to "/login", "Create account" to "/signup")
-        result.needsTaste -> listOf("Finish your taste setup" to "/onboarding")
-        else -> listOf("Discover" to "/discover", "Library" to "/library", "Profile" to "/profile")
+        !result.signedIn -> listOf(
+            KMR.strings.for_you_sign_in to "/login",
+            KMR.strings.for_you_create_account to "/signup",
+        )
+        result.needsTaste -> listOf(KMR.strings.for_you_taste_setup to "/onboarding")
+        else -> listOf(
+            KMR.strings.for_you_discover to "/discover",
+            KMR.strings.for_you_library to "/library",
+            KMR.strings.for_you_profile to "/profile",
+        )
     }
     LazyRow(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(links) { (label, path) ->
-            FilledTonalButton(onClick = { open(path) }) { Text(label) }
+            OutlinedButton(onClick = { open(path) }) { Text(stringResource(label)) }
         }
     }
 }
@@ -241,6 +255,12 @@ private fun HeroPick(pick: Pick, onClick: () -> Unit) {
             .padding(horizontal = 20.dp, vertical = 8.dp)
             .fillMaxWidth()
             .aspectRatio(4f / 5f)
+            .shadow(
+                elevation = 20.dp,
+                shape = RoundedCornerShape(24.dp),
+                ambientColor = MaterialTheme.colorScheme.primary,
+                spotColor = MaterialTheme.colorScheme.primary,
+            )
             .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onClick),
     ) {
@@ -256,7 +276,11 @@ private fun HeroPick(pick: Pick, onClick: () -> Unit) {
                 .background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.9f))),
         )
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
-            Text("Top pick", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelLarge)
+            Text(
+                stringResource(KMR.strings.for_you_top_pick),
+                color = Color.White.copy(alpha = 0.75f),
+                style = MaterialTheme.typography.labelLarge,
+            )
             Text(
                 pick.title,
                 color = Color.White,
@@ -278,6 +302,12 @@ private fun PickCard(pick: Pick, onClick: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
+                .shadow(
+                    elevation = 10.dp,
+                    shape = MaterialTheme.shapes.medium,
+                    ambientColor = MaterialTheme.colorScheme.primary,
+                    spotColor = MaterialTheme.colorScheme.primary,
+                )
                 .clip(MaterialTheme.shapes.medium),
         )
         Text(
