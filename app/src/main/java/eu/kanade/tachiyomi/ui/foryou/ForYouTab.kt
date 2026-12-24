@@ -224,9 +224,16 @@ data object ForYouTab : Tab {
 @Composable
 private fun Account(result: ForYou, open: (String) -> Unit) {
     val links = when {
-        !result.signedIn -> listOf(KMR.strings.for_you_sign_in to "/login", KMR.strings.for_you_create_account to "/signup")
+        !result.signedIn -> listOf(
+            KMR.strings.for_you_sign_in to "/login",
+            KMR.strings.for_you_create_account to "/signup",
+        )
         result.needsTaste -> listOf(KMR.strings.for_you_taste_setup to "/onboarding")
-        else -> listOf(KMR.strings.for_you_discover to "/discover", KMR.strings.for_you_library to "/library", KMR.strings.for_you_profile to "/profile")
+        else -> listOf(
+            KMR.strings.for_you_discover to "/discover",
+            KMR.strings.for_you_library to "/library",
+            KMR.strings.for_you_profile to "/profile",
+        )
     }
     LazyRow(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
@@ -266,7 +273,11 @@ private fun HeroPick(pick: Pick, onClick: () -> Unit) {
                 .background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.9f))),
         )
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
-            Text(stringResource(KMR.strings.for_you_top_pick), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelLarge)
+            Text(
+                stringResource(KMR.strings.for_you_top_pick),
+                color = Color.White.copy(alpha = 0.75f),
+                style = MaterialTheme.typography.labelLarge,
+            )
             Text(
                 pick.title,
                 color = Color.White,
