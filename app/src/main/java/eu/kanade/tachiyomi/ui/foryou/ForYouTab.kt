@@ -202,7 +202,11 @@ data object ForYouTab : Tab {
         val openRecom = { path: String ->
             cached = null
             RecomSync.forgetSent()
-            navigator.push(WebViewScreen(url = RECOM_URL + path, initialTitle = "Recom"))
+            if (path == "/login" || path == "/signup") {
+                navigator.push(LoginScreen(path == "/signup"))
+            } else {
+                navigator.push(WebViewScreen(url = RECOM_URL + path, initialTitle = "Recom"))
+            }
         }
         val shelves = result?.shelves.orEmpty()
             .map { it.copy(items = it.items.distinctBy(Pick::id)) }
