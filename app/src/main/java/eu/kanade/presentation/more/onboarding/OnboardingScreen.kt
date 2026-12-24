@@ -1,22 +1,47 @@
 package eu.kanade.presentation.more.onboarding
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -34,14 +59,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import coil3.compose.AsyncImage
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.foryou.LoginScreen
 import eu.kanade.tachiyomi.ui.foryou.RecomAuth
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val questions = listOf(
@@ -73,6 +104,20 @@ private val questions = listOf(
 )
 private val originNames = mapOf("JP" to "Manga (Japan)", "KR" to "Manhwa (Korea)", "CN" to "Manhua (China)")
 
+/** Springs content up into place, one item after another. */
+@Composable
+private fun Modifier.rise(index: Int): Modifier {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(index * 70L)
+        progress.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow))
+    }
+    return graphicsLayer {
+        alpha = progress.value.coerceIn(0f, 1f)
+        translationY = (1f - progress.value) * 28.dp.toPx()
+    }
+}
+
 /** Step 0 signs in, 1 to 4 ask about taste, 5 and 6 set up storage and permissions. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -99,8 +144,32 @@ fun OnboardingScreen(
     }
     BackHandler(enabled = step > 0) { step-- }
 
+    val haptics = LocalHapticFeedback.current
+    val backdropAlpha by animateFloatAsState(if (covers.isEmpty()) 0f else 0.18f, tween(900), label = "backdropAlpha")
+    val drift by rememberInfiniteTransition(label = "backdrop").animateFloat(
+        initialValue = 1f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(tween(18_000), RepeatMode.Reverse),
+        label = "drift",
+    )
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        if (pressed) 0.96f else 1f,
+        spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "press",
+    )
+
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxSize().alpha(0.18f), userScrollEnabled = false) {
+        LazyVerticalGrid(
+            GridCells.Fixed(4),
+            Modifier.fillMaxSize().graphicsLayer {
+                alpha = backdropAlpha
+                scaleX = drift
+                scaleY = drift
+            },
+            userScrollEnabled = false,
+        ) {
             items(covers) {
                 AsyncImage(
                     model = it,
@@ -114,41 +183,91 @@ fun OnboardingScreen(
             Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-            ) {
-                when (step) {
-                    0 -> {
-                        Text("recomikku", style = MaterialTheme.typography.displaySmall)
-                        Text("Sign in to get picks and keep your library with you.")
-                    }
-                    in 1..4 -> {
-                        val (title, hint, options) = questions[step - 1]
-                        Text(title, style = MaterialTheme.typography.headlineMedium)
-                        Text(hint)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            options.forEach { option ->
-                                val on = option in picks[step - 1]
-                                FilterChip(
-                                    selected = on,
-                                    onClick = {
-                                        picks = picks.mapIndexed { i, set ->
-                                            if (i != step - 1) set else if (on) set - option else set + option
-                                        }
-                                    },
-                                    label = { Text(originNames[option] ?: option) },
-                                )
+            AnimatedContent(
+                targetState = step,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                transitionSpec = {
+                    val direction = if (targetState > initialState) 1 else -1
+                    val slide = spring(
+                        dampingRatio = 0.9f,
+                        stiffness = Spring.StiffnessMediumLow,
+                        visibilityThreshold = IntOffset.VisibilityThreshold,
+                    )
+                    val enter = slideInHorizontally(slide) { direction * it / 3 } + fadeIn(tween(250, 60))
+                    val exit = slideOutHorizontally(slide) { -direction * it / 4 } + fadeOut(tween(150))
+                    enter togetherWith exit
+                },
+                label = "onboardingStep",
+            ) { page ->
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                ) {
+                    when (page) {
+                        0 -> {
+                            Image(
+                                painterResource(R.drawable.ic_launcher_foreground),
+                                contentDescription = null,
+                                modifier = Modifier.size(128.dp).rise(0),
+                            )
+                            Text("recomikku", Modifier.rise(1), style = MaterialTheme.typography.displaySmall)
+                            Text("Sign in to get picks and keep your library with you.", Modifier.rise(2))
+                        }
+                        in 1..4 -> {
+                            val (title, hint, options) = questions[page - 1]
+                            Text(title, Modifier.rise(0), style = MaterialTheme.typography.headlineMedium)
+                            Text(hint, Modifier.rise(1))
+                            FlowRow(Modifier.rise(2), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                options.forEach { option ->
+                                    val on = option in picks[page - 1]
+                                    FilterChip(
+                                        selected = on,
+                                        onClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            picks = picks.mapIndexed { i, set ->
+                                                if (i != page - 1) {
+                                                    set
+                                                } else if (on) {
+                                                    set - option
+                                                } else {
+                                                    set + option
+                                                }
+                                            }
+                                        },
+                                        label = { Text(originNames[option] ?: option) },
+                                    )
+                                }
                             }
                         }
+                        5 -> storage.Content()
+                        else -> permissions.Content()
                     }
-                    5 -> storage.Content()
-                    else -> permissions.Content()
                 }
-                if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
+            }
+            if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
+            if (step > 0) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                ) {
+                    repeat(6) { index ->
+                        val current = index == step - 1
+                        val width by animateDpAsState(
+                            if (current) 22.dp else 8.dp,
+                            spring(dampingRatio = 0.7f),
+                            label = "dot",
+                        )
+                        val color = MaterialTheme.colorScheme.primary.copy(alpha = if (current) 1f else 0.3f)
+                        Box(Modifier.width(width).height(8.dp).background(color, CircleShape))
+                    }
+                }
             }
             Button(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                },
+                interactionSource = interaction,
                 enabled = !busy && when (step) {
                     1 -> picks[0].size >= 3
                     5 -> storage.isComplete

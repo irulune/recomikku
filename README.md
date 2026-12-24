@@ -14,10 +14,12 @@ Recomikku is an unofficial fork of [Komikku](https://github.com/komikku-app/komi
 
 ## What's different
 
-- **For you tab**: a top pick and shelves based on your library. Tap a title to search your sources for it.
-- **Recom account**: sign in from the For you tab (email or AniList) to get picks based on your Recom taste, and open Discover, Library and Profile without leaving the app.
+- **For you first**: the app opens on a cinematic screen with a rotating billboard, a numbered top shelf and more picks based on your library and taste. Tap a title to preview it and find it on your sources.
+- **Guided setup**: sign in or skip, pick the genres, art styles and tropes you like, then choose storage and permissions, with smooth spring animations.
+- **Recom account**: sign in or sign up with email in the app, or use AniList. Your cloud library and profile come with you.
+- **Explore**: search built into the app.
 - **Reading sync**: while signed in, finished chapters update your Recom library and shape your picks. AniList-tracked titles match reliably; others need an exact title match. A series is marked completed when the source says it has ended and you have read the last chapter. Incognito reading is not sent.
-- **New default look**: rose accent, near-black dark theme, bold headings, rounder covers and a slimmer bottom bar.
+- **Recom look**: a new open-book icon, navy and gold dark theme, rounded covers and a simpler four-tab layout.
 
 Everything else comes from Komikku: sources through extensions, library categories, downloads, trackers, backups and a configurable reader. The app ships with no content.
 
@@ -30,7 +32,7 @@ Requires Android 8.0 or newer. If Android refuses to install an update over an o
 
 ## Privacy
 
-The For you tab sends your library's genres and AniList ids to recom-psi.vercel.app. While signed in, the titles you have read and your latest chapter are sent too. If you sign in, the app keeps your Recom session cookie, and your password is only entered on the Recom page.
+The For you tab sends your library's genres and AniList ids to recom-psi.vercel.app. While signed in, the titles you have read and your latest chapter are sent too. If you sign in with email, the app sends your email and password to Recom's sign-in service (hosted on Supabase) and keeps the session cookie, not your password. The setup screen loads popular covers from AniList.
 
 ## Build
 
