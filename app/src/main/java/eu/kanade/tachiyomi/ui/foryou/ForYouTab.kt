@@ -1,11 +1,17 @@
 package eu.kanade.tachiyomi.ui.foryou
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,15 +21,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,8 +72,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.track.interactor.GetTracks
+import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
+import tachiyomi.presentation.core.components.SkeletonBlock
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.components.pressable
+import tachiyomi.presentation.core.components.shimmer
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -129,10 +142,12 @@ data object ForYouTab : Tab {
         var result by remember { mutableStateOf(cached) }
         var failed by remember { mutableStateOf(false) }
         var attempt by remember { mutableIntStateOf(0) }
+        var loading by remember { mutableStateOf(false) }
 
         LaunchedEffect(attempt) {
             if (attempt == 0 && cached != null && !RecomSync.dirty) return@LaunchedEffect
             failed = false
+            loading = true
             RecomSync.pushLibrary()
             RecomSync.dirty = false
             runCatching { loadPicks() }
@@ -141,6 +156,7 @@ data object ForYouTab : Tab {
                     result = it
                 }
                 .onFailure { failed = true }
+            loading = false
         }
 
         val shelves = result?.shelves
@@ -158,12 +174,7 @@ data object ForYouTab : Tab {
                     title = null,
                     scrollBehavior = scrollBehavior,
                     actions = {
-                        IconButton(onClick = { attempt++ }) {
-                            Icon(
-                                Icons.Outlined.Refresh,
-                                contentDescription = stringResource(KMR.strings.for_you_refresh),
-                            )
-                        }
+                        RefreshButton(loading) { attempt++ }
                     },
                 )
             },
@@ -176,45 +187,59 @@ data object ForYouTab : Tab {
                         style = MaterialTheme.typography.headlineLarge,
                     )
                 }
-                result?.let { item { Account(it, openRecom) } }
+                result?.let { item(key = "account") { Account(it, openRecom, Modifier.animateItem()) } }
                 if (result?.signedIn == true) {
-                    item {
+                    item(key = "synced") {
                         Text(
                             stringResource(KMR.strings.for_you_synced),
-                            Modifier.padding(horizontal = 20.dp),
+                            Modifier.animateItem().padding(horizontal = 20.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
                 if (failed) {
-                    item { Text(stringResource(KMR.strings.for_you_load_error), Modifier.padding(20.dp)) }
-                } else if (shelves == null) {
-                    item {
-                        Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
+                    item(key = "error") {
+                        Column(Modifier.animateItem().padding(20.dp)) {
+                            Text(stringResource(KMR.strings.for_you_load_error))
+                            Spacer(Modifier.height(12.dp))
+                            FilledTonalButton(onClick = { attempt++ }) {
+                                Text(stringResource(MR.strings.action_retry))
+                            }
                         }
                     }
+                } else if (shelves == null) {
+                    item(key = "skeleton") { ForYouSkeleton(Modifier.animateItem()) }
                 } else if (hero == null) {
-                    item { Text(stringResource(KMR.strings.for_you_empty), Modifier.padding(20.dp)) }
+                    item(key = "empty") {
+                        Text(stringResource(KMR.strings.for_you_empty), Modifier.animateItem().padding(20.dp))
+                    }
                 }
                 if (hero != null) {
-                    item { HeroPick(hero) { navigator.push(GlobalSearchScreen(hero.title, offerExtensions = true)) } }
+                    item(key = "hero") {
+                        HeroPick(hero, Modifier.animateItem()) {
+                            navigator.push(GlobalSearchScreen(hero.title, offerExtensions = true))
+                        }
+                    }
                 }
                 items(shelves.orEmpty()) { shelf ->
                     val picks = shelf.items.filter { it.id != hero?.id }
                     if (picks.isEmpty()) return@items
-                    Text(
-                        shelf.name,
-                        Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 12.dp),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        items(picks, key = { it.id }) { pick ->
-                            PickCard(pick) { navigator.push(GlobalSearchScreen(pick.title, offerExtensions = true)) }
+                    Column(Modifier.animateItem()) {
+                        Text(
+                            shelf.name,
+                            Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 12.dp),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            items(picks, key = { it.id }) { pick ->
+                                PickCard(pick) {
+                                    navigator.push(GlobalSearchScreen(pick.title, offerExtensions = true))
+                                }
+                            }
                         }
                     }
                 }
@@ -225,7 +250,68 @@ data object ForYouTab : Tab {
 }
 
 @Composable
-private fun Account(result: ForYou, open: (String) -> Unit) {
+private fun RefreshButton(loading: Boolean, onClick: () -> Unit) {
+    val angle = remember { Animatable(0f) }
+    LaunchedEffect(loading) {
+        // Finish the current turn before stopping so the icon never snaps back.
+        if (loading) {
+            angle.animateTo(360f, infiniteRepeatable(tween(800, easing = LinearEasing)))
+        } else if (angle.value != 0f) {
+            angle.animateTo(360f, tween(300))
+            angle.snapTo(0f)
+        }
+    }
+    IconButton(onClick = onClick, enabled = !loading) {
+        Icon(
+            Icons.Outlined.Refresh,
+            contentDescription = stringResource(KMR.strings.for_you_refresh),
+            modifier = Modifier.graphicsLayer { rotationZ = angle.value },
+        )
+    }
+}
+
+@Composable
+private fun ForYouSkeleton(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        SkeletonBlock(
+            Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().aspectRatio(4f / 5f),
+            RoundedCornerShape(24.dp),
+        )
+        SkeletonBlock(Modifier.padding(start = 20.dp, top = 28.dp, bottom = 20.dp).width(180.dp).height(22.dp))
+        Row(
+            Modifier.horizontalScroll(rememberScrollState(), enabled = false).padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            repeat(3) {
+                Column(Modifier.width(148.dp)) {
+                    SkeletonBlock(Modifier.fillMaxWidth().aspectRatio(2f / 3f), MaterialTheme.shapes.medium)
+                    SkeletonBlock(Modifier.padding(top = 10.dp).fillMaxWidth(0.8f).height(14.dp))
+                }
+            }
+        }
+    }
+}
+
+/** A cover that shimmers until the image arrives, then fades it in. */
+@Composable
+private fun Cover(url: String, modifier: Modifier = Modifier) {
+    var done by remember(url) { mutableStateOf(false) }
+    val alpha by animateFloatAsState(if (done) 1f else 0f, tween(350), label = "cover")
+    Box(modifier) {
+        if (!done) Box(Modifier.matchParentSize().shimmer())
+        AsyncImage(
+            model = url,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            onSuccess = { done = true },
+            onError = { done = true },
+            modifier = Modifier.matchParentSize().graphicsLayer { this.alpha = alpha },
+        )
+    }
+}
+
+@Composable
+private fun Account(result: ForYou, open: (String) -> Unit, modifier: Modifier = Modifier) {
     val links = when {
         !result.signedIn -> listOf(
             KMR.strings.for_you_sign_in to "/login",
@@ -239,19 +325,24 @@ private fun Account(result: ForYou, open: (String) -> Unit) {
         )
     }
     LazyRow(
+        modifier = modifier,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(links) { (label, path) ->
-            OutlinedButton(onClick = { open(path) }) { Text(stringResource(label)) }
+        itemsIndexed(links) { index, (label, path) ->
+            if (index == 0) {
+                Button(onClick = { open(path) }) { Text(stringResource(label)) }
+            } else {
+                FilledTonalButton(onClick = { open(path) }) { Text(stringResource(label)) }
+            }
         }
     }
 }
 
 @Composable
-private fun HeroPick(pick: Pick, onClick: () -> Unit) {
+private fun HeroPick(pick: Pick, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        Modifier
+        modifier
             .padding(horizontal = 20.dp, vertical = 8.dp)
             .fillMaxWidth()
             .aspectRatio(4f / 5f)
@@ -261,15 +352,9 @@ private fun HeroPick(pick: Pick, onClick: () -> Unit) {
                 ambientColor = MaterialTheme.colorScheme.primary,
                 spotColor = MaterialTheme.colorScheme.primary,
             )
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick),
+            .pressable(RoundedCornerShape(24.dp), onClick),
     ) {
-        AsyncImage(
-            model = pick.cover,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.matchParentSize(),
-        )
+        Cover(pick.cover, Modifier.matchParentSize())
         Box(
             Modifier
                 .matchParentSize()
@@ -294,12 +379,10 @@ private fun HeroPick(pick: Pick, onClick: () -> Unit) {
 
 @Composable
 private fun PickCard(pick: Pick, onClick: () -> Unit) {
-    Column(Modifier.width(148.dp).clickable(onClick = onClick)) {
-        AsyncImage(
-            model = pick.cover,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
+    Column(Modifier.width(148.dp).pressable(MaterialTheme.shapes.medium, onClick)) {
+        Cover(
+            pick.cover,
+            Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
                 .shadow(
