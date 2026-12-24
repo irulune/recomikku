@@ -19,6 +19,7 @@ import eu.kanade.domain.track.interactor.TrackChapter
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
+import eu.kanade.tachiyomi.ui.foryou.RecomSync
 import eu.kanade.tachiyomi.data.database.models.toDomainChapter
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
@@ -872,6 +873,11 @@ class ReaderViewModel @JvmOverloads constructor(
         // SY <--
 
         updateTrackChapterRead(readerChapter)
+        manga?.let { current ->
+            viewModelScope.launchNonCancellable {
+                RecomSync.push(current, readerChapter.chapter.chapter_number.toDouble())
+            }
+        }
         deleteChapterIfNeeded(readerChapter)
 
         val markDuplicateAsRead = libraryPreferences.markDuplicateReadChapterAsRead.get()
