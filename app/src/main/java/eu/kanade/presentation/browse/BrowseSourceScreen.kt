@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import eu.kanade.presentation.browse.components.BrowseSourceComfortableGrid
@@ -214,6 +215,7 @@ internal fun MissingSourceScreen(
     navigateUp: () -> Unit,
 ) {
     Scaffold(
+            tabletMaxWidth = Dp.Unspecified,
         topBar = { scrollBehavior ->
             AppBar(
                 title = source.name,

@@ -15,6 +15,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.browse.components.GlobalSearchCardRow
 import eu.kanade.presentation.browse.components.GlobalSearchErrorResultItem
@@ -121,6 +122,7 @@ fun SourceFeedScreen(
     // KMK <--
 
     Scaffold(
+            tabletMaxWidth = Dp.Unspecified,
         topBar = { scrollBehavior ->
             // KMK -->
             if (bulkFavoriteState.selectionMode) {

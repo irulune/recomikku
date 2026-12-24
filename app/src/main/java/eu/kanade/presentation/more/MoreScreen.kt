@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.Label
@@ -36,6 +38,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.AppTitle
+import eu.kanade.presentation.components.UpdatesButton
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
@@ -87,15 +92,14 @@ fun MoreScreen(
     val delegateSourcePreferences = remember { Injekt.get<DelegateSourcePreferences>() }
     // SY <--
 
-    Scaffold { contentPadding ->
+    Scaffold(
+        topBar = { AppBar(titleContent = { AppTitle() }, actions = { UpdatesButton() }) },
+    ) { contentPadding ->
         ScrollbarLazyColumn(
             // KMK: use contentPadding as preferable padding for ScrollbarLazyColumn when not using stickyHeader
             contentPadding = contentPadding,
         ) {
-            item {
-                LogoHeader()
-            }
-            item {
+            card {
                 SwitchPreferenceWidget(
                     title = stringResource(MR.strings.label_downloaded_only),
                     subtitle = stringResource(MR.strings.downloaded_only_summary),
@@ -104,7 +108,7 @@ fun MoreScreen(
                     onCheckedChanged = onDownloadedOnlyChange,
                 )
             }
-            item {
+            card {
                 SwitchPreferenceWidget(
                     title = stringResource(MR.strings.pref_incognito_mode),
                     subtitle = stringResource(MR.strings.pref_incognito_mode_summary),
@@ -119,11 +123,11 @@ fun MoreScreen(
                 )
             }
 
-            item { Spacer(Modifier.height(20.dp)) }
+            card { Spacer(Modifier.height(20.dp)) }
 
             // SY -->
             if (!showNavUpdates) {
-                item {
+                card {
                     TextPreferenceWidget(
                         title = stringResource(MR.strings.label_recent_updates),
                         icon = Icons.Outlined.NewReleases,
@@ -132,7 +136,7 @@ fun MoreScreen(
                 }
             }
             if (!showNavHistory) {
-                item {
+                card {
                     TextPreferenceWidget(
                         title = stringResource(MR.strings.label_recent_manga),
                         icon = Icons.Outlined.History,
@@ -142,7 +146,7 @@ fun MoreScreen(
             }
             // SY <--
 
-            item {
+            card {
                 val downloadQueueState = downloadQueueStateProvider()
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.label_download_queue),
@@ -171,14 +175,14 @@ fun MoreScreen(
                     onPreferenceClick = onClickDownloadQueue,
                 )
             }
-            item {
+            card {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.categories),
                     icon = Icons.AutoMirrored.Outlined.Label,
                     onPreferenceClick = onClickCategories,
                 )
             }
-            item {
+            card {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.label_stats),
                     icon = Icons.Outlined.QueryStats,
@@ -186,7 +190,7 @@ fun MoreScreen(
                 )
             }
             // KMK -->
-            item {
+            card {
                 TextPreferenceWidget(
                     title = stringResource(KMR.strings.option_label_library_update_errors),
                     icon = Icons.Outlined.NewReleases,
@@ -194,7 +198,7 @@ fun MoreScreen(
                 )
             }
             // KMK <--
-            item {
+            card {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.label_data_storage),
                     icon = Icons.Outlined.Storage,
@@ -205,7 +209,7 @@ fun MoreScreen(
             // KMK -->
             if (exhPreferences.isHentaiEnabled.get() || delegateSourcePreferences.delegateSources.get()) {
                 // KMK <--
-                item {
+                card {
                     TextPreferenceWidget(
                         title = stringResource(SYMR.strings.eh_batch_add),
                         icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
@@ -215,23 +219,23 @@ fun MoreScreen(
             }
             // SY <--
 
-            item { Spacer(Modifier.height(20.dp)) }
+            card { Spacer(Modifier.height(20.dp)) }
 
-            item {
+            card {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.label_settings),
                     icon = Icons.Outlined.Settings,
                     onPreferenceClick = onClickSettings,
                 )
             }
-            item {
+            card {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.pref_category_about),
                     icon = Icons.Outlined.Info,
                     onPreferenceClick = onClickAbout,
                 )
             }
-            item {
+            card {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.label_help),
                     icon = Icons.AutoMirrored.Outlined.HelpOutline,
@@ -239,7 +243,7 @@ fun MoreScreen(
                 )
             }
             // KMK -->
-            item {
+            card {
                 Sponsor()
             }
             // KMK <--
@@ -297,6 +301,19 @@ private fun SponsorPreview() {
         ) {
             Sponsor()
         }
+    }
+}
+// KMK <--
+
+// KMK -->
+private fun LazyListScope.card(content: @Composable () -> Unit) {
+    item {
+        Surface(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            content = content,
+        )
     }
 }
 // KMK <--

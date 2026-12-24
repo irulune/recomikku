@@ -6,7 +6,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -39,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastForEach
@@ -49,6 +48,8 @@ import cafe.adriel.voyager.navigator.tab.TabNavigator
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.presentation.components.HistoryPage
+import eu.kanade.presentation.components.UpdatesPage
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
@@ -91,10 +92,8 @@ object HomeScreen : Screen() {
     private const val TabNavigatorKey = "HomeTabs"
 
     private val TABS = listOf(
-        LibraryTab,
         ForYouTab,
-        UpdatesTab,
-        HistoryTab,
+        LibraryTab,
         BrowseTab,
         MoreTab,
     )
@@ -111,12 +110,13 @@ object HomeScreen : Screen() {
         // SY <--
 
         TabNavigator(
-            tab = LibraryTab,
+            tab = ForYouTab,
             key = TabNavigatorKey,
         ) { tabNavigator ->
             // Provide usable navigator to content screen
             CompositionLocalProvider(LocalNavigator provides navigator) {
                 Scaffold(
+            tabletMaxWidth = Dp.Unspecified,
                     startBar = {
                         if (isTabletUi()) {
                             NavigationRail {
@@ -141,20 +141,12 @@ object HomeScreen : Screen() {
                                 exit = shrinkVertically(),
                             ) {
                                 // KMK -->
-                                Surface(
-                                    modifier = Modifier
-                                        .windowInsetsPadding(NavigationBarDefaults.windowInsets)
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    shadowElevation = 6.dp,
-                                ) {
+                                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(60.dp)
-                                            .padding(4.dp)
+                                            .windowInsetsPadding(NavigationBarDefaults.windowInsets)
+                                            .height(64.dp)
                                             .selectableGroup(),
                                     ) {
                                         TABS
@@ -194,7 +186,7 @@ object HomeScreen : Screen() {
 
             val goToLibraryTab = { tabNavigator.current = LibraryTab }
 
-            BackHandler(enabled = tabNavigator.current != LibraryTab, onBack = goToLibraryTab)
+            BackHandler(enabled = tabNavigator.current != ForYouTab, onBack = { tabNavigator.current = ForYouTab })
 
             LaunchedEffect(Unit) {
                 launch {
@@ -207,8 +199,8 @@ object HomeScreen : Screen() {
                     openTabEvent.receiveAsFlow().collectLatest {
                         tabNavigator.current = when (it) {
                             is Tab.Library -> LibraryTab
-                            Tab.Updates -> UpdatesTab
-                            Tab.History -> HistoryTab
+                            Tab.Updates -> LibraryTab.also { navigator.push(UpdatesPage()) }
+                            Tab.History -> LibraryTab.also { navigator.push(HistoryPage()) }
                             is Tab.Browse -> {
                                 if (it.toExtensions) {
                                     BrowseTab.showExtension()

@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.core.preference.asState
@@ -46,6 +47,7 @@ fun RelatedMangasScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     Scaffold(
+            tabletMaxWidth = Dp.Unspecified,
         topBar = { scrollBehavior ->
             if (bulkFavoriteState.selectionMode) {
                 BulkSelectionToolbar(

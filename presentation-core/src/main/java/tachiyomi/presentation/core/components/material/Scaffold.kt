@@ -44,7 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
@@ -117,6 +119,8 @@ fun Scaffold(
     containerColor: Color = MaterialTheme.colorScheme.background,
     contentColor: Color = contentColorFor(containerColor),
     contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
+    // Recomikku: widest the content gets on tablets. Dp.Unspecified fills the screen.
+    tabletMaxWidth: Dp = 840.dp,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     // Tachiyomi: Handle consumed window insets
@@ -141,6 +145,11 @@ fun Scaffold(
             content = content,
             snackbar = snackbarHost,
             contentWindowInsets = remainingWindowInsets,
+            maxBodyWidth = if (LocalConfiguration.current.smallestScreenWidthDp >= 600) {
+                tabletMaxWidth
+            } else {
+                Dp.Unspecified
+            },
             fab = floatingActionButton,
         )
     }
@@ -168,6 +177,7 @@ private fun ScaffoldLayout(
     fab: @Composable () -> Unit,
     contentWindowInsets: WindowInsets,
     bottomBar: @Composable () -> Unit,
+    maxBodyWidth: Dp,
 ) {
     SubcomposeLayout { constraints ->
         val layoutWidth = constraints.maxWidth
@@ -303,12 +313,22 @@ private fun ScaffoldLayout(
                     end = insets.calculateEndPadding((this@SubcomposeLayout).layoutDirection),
                 )
                 content(innerPadding)
-            }.fastMap { it.measure(looseConstraints) }
+            }
+            val available = layoutWidth - startBarWidth
+            val bodyWidth = if (maxBodyWidth == Dp.Unspecified) {
+                available
+            } else {
+                minOf(available, maxBodyWidth.roundToPx())
+            }
+            val bodyX = (available - bodyWidth) / 2
+            val measuredBody = bodyContentPlaceables.fastMap {
+                it.measure(looseConstraints.copy(maxWidth = bodyWidth + startBarWidth))
+            }
 
             // Placing to control drawing order to match default elevation of each placeable
 
-            bodyContentPlaceables.fastForEach {
-                it.place(0, 0)
+            measuredBody.fastForEach {
+                it.placeRelative(bodyX, 0)
             }
             startBarPlaceables.fastForEach {
                 it.placeRelative(0, 0)

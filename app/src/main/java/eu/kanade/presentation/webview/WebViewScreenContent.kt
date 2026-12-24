@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import cafe.adriel.voyager.core.stack.mutableStateStackOf
@@ -257,6 +258,7 @@ fun WebViewScreenContent(
     BackHandler(windowStack.size > 1, popState)
 
     Scaffold(
+            tabletMaxWidth = Dp.Unspecified,
         topBar = {
             Box {
                 Column {

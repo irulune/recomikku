@@ -257,4 +257,7 @@
     <string name="for_you_discover">Discover</string>
     <string name="for_you_library">Library</string>
     <string name="for_you_profile">Profile</string>
+    <string name="for_you_find_sources">Find sources</string>
+    <string name="for_you_retry">Try again</string>
+    <string name="for_you_updated">Picks updated</string>
 </resources>
