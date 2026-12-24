@@ -260,4 +260,23 @@
     <string name="for_you_find_sources">Find sources</string>
     <string name="for_you_retry">Try again</string>
     <string name="for_you_updated">Picks updated</string>
+    <string name="reader_previous_chapter">Previous chapter</string>
+    <string name="reader_next_chapter">Next chapter</string>
+    <string name="reader_home">Home</string>
+    <string name="reader_mode">Reading mode</string>
+    <string name="reader_comments">Comments on the source site</string>
+    <string name="reader_chapters">Chapter list</string>
+    <string name="reader_fullscreen">Fullscreen</string>
+    <string name="reader_autoscroll">Auto scroll</string>
+    <string name="reader_settings">Reader settings</string>
+    <string name="reader_help">Help</string>
+    <string name="reader_rail_help">Tap the page to show or hide the reader bars. Use the side buttons to change mode, open chapters or auto scroll.</string>
+    <string name="recom_rate">Your rating</string>
+    <string name="recom_not_saved">Not saved. Check that you are signed in to Recom.</string>
+    <string name="recom_discover">Discover</string>
+    <string name="recom_discover_done">You have seen this batch.</string>
+    <string name="recom_like">Like</string>
+    <string name="recom_pass">Pass</string>
+    <string name="recom_save">Save</string>
+    <string name="recom_details">Details</string>
 </resources>

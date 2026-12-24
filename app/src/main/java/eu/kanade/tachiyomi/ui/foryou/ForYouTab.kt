@@ -121,7 +121,7 @@ private const val FOR_YOU_URL = "$RECOM_URL/api/for-you"
 private const val ANILIST_TRACKER = 2L
 
 @Serializable
-private data class Pick(val id: Long, val title: String, val cover: String)
+data class Pick(val id: Long, val title: String, val cover: String) : java.io.Serializable
 
 @Serializable
 private data class Shelf(val name: String, val items: List<Pick>)
@@ -236,6 +236,16 @@ data object ForYouTab : Tab {
                     },
                     backgroundColor = if (solid) background else Color.Transparent,
                     actions = {
+                        // KMK -->
+                        FilledTonalButton(
+                            onClick = {
+                                val picks = ArrayList(shelves.flatMap { it.items }.distinctBy(Pick::id))
+                                navigator.push(RecomDiscoverScreen(picks))
+                            },
+                            enabled = shelves.isNotEmpty(),
+                            shape = CircleShape,
+                        ) { Text(stringResource(KMR.strings.recom_discover)) }
+                        // KMK <--
                         IconButton(onClick = { openRecom("/profile") }) {
                             Icon(Icons.Outlined.AccountCircle, stringResource(KMR.strings.for_you_profile))
                         }
