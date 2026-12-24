@@ -245,4 +245,16 @@
     <string name="pref_discord_show_discord_button">Show Discord Button</string>
     <string name="pref_discord_show_discord_button_summary">Displays a button to join the Discord server</string>
     <string name="for_you_open_extensions">Open extensions</string>
+    <string name="for_you">For you</string>
+    <string name="for_you_refresh">Refresh picks</string>
+    <string name="for_you_synced">Your reading syncs to Recom</string>
+    <string name="for_you_load_error">Couldn’t load picks. Check your connection and refresh.</string>
+    <string name="for_you_empty">No picks yet. Add a few titles to your library, then refresh.</string>
+    <string name="for_you_top_pick">Top pick</string>
+    <string name="for_you_sign_in">Sign in to Recom</string>
+    <string name="for_you_create_account">Create account</string>
+    <string name="for_you_taste_setup">Finish your taste setup</string>
+    <string name="for_you_discover">Discover</string>
+    <string name="for_you_library">Library</string>
+    <string name="for_you_profile">Profile</string>
 </resources>
