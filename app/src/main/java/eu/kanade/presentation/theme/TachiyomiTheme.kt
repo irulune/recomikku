@@ -12,6 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +44,7 @@ import eu.kanade.presentation.theme.colorscheme.TealTurqoiseColorScheme
 import eu.kanade.presentation.theme.colorscheme.TidalWaveColorScheme
 import eu.kanade.presentation.theme.colorscheme.YinYangColorScheme
 import eu.kanade.presentation.theme.colorscheme.YotsubaColorScheme
+import eu.kanade.tachiyomi.R
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -117,17 +122,44 @@ private fun BaseTachiyomiTheme(
 private val RecomShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(12.dp),
     large = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
 
+@OptIn(ExperimentalTextApi::class)
+private val Bricolage = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold).map {
+        Font(R.font.bricolage_grotesque, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+    },
+)
+
 private val RecomTypography = Typography().let { base ->
     base.copy(
-        headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp),
-        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
-        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 24.sp, letterSpacing = (-0.4).sp),
-        titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        displayLarge = base.displayLarge.copy(fontFamily = Bricolage),
+        displayMedium = base.displayMedium.copy(fontFamily = Bricolage),
+        displaySmall = base.displaySmall.copy(fontFamily = Bricolage),
+        headlineLarge = base.headlineLarge.copy(
+            fontFamily = Bricolage,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-1).sp,
+        ),
+        headlineMedium = base.headlineMedium.copy(fontFamily = Bricolage, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
+        headlineSmall = base.headlineSmall.copy(fontFamily = Bricolage),
+        titleLarge = base.titleLarge.copy(
+            fontFamily = Bricolage,
+            fontWeight = FontWeight.Bold,
+            fontSize = 24.sp,
+            letterSpacing = (-0.4).sp,
+        ),
+        titleMedium = base.titleMedium.copy(fontFamily = Bricolage, fontWeight = FontWeight.SemiBold),
+        titleSmall = base.titleSmall.copy(fontFamily = Bricolage),
+        bodyLarge = base.bodyLarge.copy(fontFamily = Bricolage),
+        bodyMedium = base.bodyMedium.copy(fontFamily = Bricolage),
+        bodySmall = base.bodySmall.copy(fontFamily = Bricolage),
+        labelLarge = base.labelLarge.copy(fontFamily = Bricolage),
+        labelMedium = base.labelMedium.copy(fontFamily = Bricolage),
+        labelSmall = base.labelSmall.copy(fontFamily = Bricolage),
     )
 }
 

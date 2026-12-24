@@ -4,43 +4,43 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-/** Colors for the default theme: neutral surfaces with a rose accent, so covers stand out. */
+/** Colors for the default theme: Recom navy and gold when dark, rose accent when light. */
 internal object TachiyomiColorScheme : BaseColorScheme() {
 
     override val darkScheme = darkColorScheme(
-        primary = Color(0xFFFF5C77),
-        onPrimary = Color(0xFFFFFFFF),
-        primaryContainer = Color(0xFF8C1D33),
-        onPrimaryContainer = Color(0xFFFFD9DE),
-        inversePrimary = Color(0xFFD81B47),
-        secondary = Color(0xFFFF5C77), // Unread badge
-        onSecondary = Color(0xFFFFFFFF), // Unread badge text
-        secondaryContainer = Color(0xFF3D1B23), // Navigation bar selector pill & pro
-        onSecondaryContainer = Color(0xFFFFD9DE), // Navigation bar selector icon
+        primary = Color(0xFFF2C46D),
+        onPrimary = Color(0xFF221A0A),
+        primaryContainer = Color(0xFF5A4418),
+        onPrimaryContainer = Color(0xFFFFE2A8),
+        inversePrimary = Color(0xFF7A5A14),
+        secondary = Color(0xFFF2C46D), // Unread badge
+        onSecondary = Color(0xFF221A0A), // Unread badge text
+        secondaryContainer = Color(0xFF34324F), // Navigation bar selector pill & pro
+        onSecondaryContainer = Color(0xFFFFE2A8), // Navigation bar selector icon
         tertiary = Color(0xFF7ADC77), // Downloaded badge
         onTertiary = Color(0xFF003909), // Downloaded badge text
         tertiaryContainer = Color(0xFF005312),
         onTertiaryContainer = Color(0xFF95F990),
-        background = Color(0xFF0B0B0D),
-        onBackground = Color(0xFFF5F5F7),
-        surface = Color(0xFF0B0B0D),
-        onSurface = Color(0xFFF5F5F7),
-        surfaceVariant = Color(0xFF1C1C1F), // Navigation bar background (ThemePrefWidget)
-        onSurfaceVariant = Color(0xFFB4B4BB),
-        surfaceTint = Color(0xFFFF5C77),
-        inverseSurface = Color(0xFFF5F5F7),
-        inverseOnSurface = Color(0xFF0B0B0D),
+        background = Color(0xFF171626),
+        onBackground = Color(0xFFEFEEF8),
+        surface = Color(0xFF171626),
+        onSurface = Color(0xFFEFEEF8),
+        surfaceVariant = Color(0xFF222137), // Navigation bar background (ThemePrefWidget)
+        onSurfaceVariant = Color(0xFFAAA8C6),
+        surfaceTint = Color(0xFFF2C46D),
+        inverseSurface = Color(0xFFEFEEF8),
+        inverseOnSurface = Color(0xFF171626),
         error = Color(0xFFFFB4AB),
         onError = Color(0xFF690005),
         errorContainer = Color(0xFF93000A),
         onErrorContainer = Color(0xFFFFDAD6),
-        outline = Color(0xFF85858D),
-        outlineVariant = Color(0xFF2E2E33),
-        surfaceContainerLowest = Color(0xFF0E0E10),
-        surfaceContainerLow = Color(0xFF121214),
-        surfaceContainer = Color(0xFF161619), // Navigation bar background
-        surfaceContainerHigh = Color(0xFF202024),
-        surfaceContainerHighest = Color(0xFF29292E),
+        outline = Color(0xFF7D7B9C),
+        outlineVariant = Color(0xFF34324F),
+        surfaceContainerLowest = Color(0xFF131221),
+        surfaceContainerLow = Color(0xFF1C1B2E),
+        surfaceContainer = Color(0xFF222137), // Navigation bar background
+        surfaceContainerHigh = Color(0xFF2A2942),
+        surfaceContainerHighest = Color(0xFF34324F),
     )
 
     override val lightScheme = lightColorScheme(
