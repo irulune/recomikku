@@ -159,7 +159,10 @@ data object ForYouTab : Tab {
                     scrollBehavior = scrollBehavior,
                     actions = {
                         IconButton(onClick = { attempt++ }) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = stringResource(KMR.strings.for_you_refresh))
+                            Icon(
+                                Icons.Outlined.Refresh,
+                                contentDescription = stringResource(KMR.strings.for_you_refresh),
+                            )
                         }
                     },
                 )

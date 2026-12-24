@@ -130,7 +130,8 @@ private val RecomShapes = Shapes(
 @OptIn(ExperimentalTextApi::class)
 private val Bricolage = FontFamily(
     listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold).map {
-        Font(R.font.bricolage_grotesque, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+        val weight = FontVariation.weight(it.weight)
+        Font(R.font.bricolage_grotesque, it, variationSettings = FontVariation.Settings(weight))
     },
 )
 
@@ -144,7 +145,11 @@ private val RecomTypography = Typography().let { base ->
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = (-1).sp,
         ),
-        headlineMedium = base.headlineMedium.copy(fontFamily = Bricolage, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
+        headlineMedium = base.headlineMedium.copy(
+            fontFamily = Bricolage,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.6).sp,
+        ),
         headlineSmall = base.headlineSmall.copy(fontFamily = Bricolage),
         titleLarge = base.titleLarge.copy(
             fontFamily = Bricolage,
