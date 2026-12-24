@@ -38,6 +38,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.AppTitle
+import eu.kanade.presentation.components.UpdatesButton
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
@@ -89,18 +92,13 @@ fun MoreScreen(
     val delegateSourcePreferences = remember { Injekt.get<DelegateSourcePreferences>() }
     // SY <--
 
-    Scaffold { contentPadding ->
+    Scaffold(
+        topBar = { AppBar(titleContent = { AppTitle() }, actions = { UpdatesButton() }) },
+    ) { contentPadding ->
         ScrollbarLazyColumn(
             // KMK: use contentPadding as preferable padding for ScrollbarLazyColumn when not using stickyHeader
             contentPadding = contentPadding,
         ) {
-            item {
-                Text(
-                    "More",
-                    Modifier.padding(20.dp),
-                    style = MaterialTheme.typography.headlineLarge,
-                )
-            }
             card {
                 SwitchPreferenceWidget(
                     title = stringResource(MR.strings.label_downloaded_only),

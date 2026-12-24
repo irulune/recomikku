@@ -6,7 +6,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -141,20 +139,12 @@ object HomeScreen : Screen() {
                                 exit = shrinkVertically(),
                             ) {
                                 // KMK -->
-                                Surface(
-                                    modifier = Modifier
-                                        .windowInsetsPadding(NavigationBarDefaults.windowInsets)
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    shadowElevation = 6.dp,
-                                ) {
+                                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(60.dp)
-                                            .padding(4.dp)
+                                            .windowInsetsPadding(NavigationBarDefaults.windowInsets)
+                                            .height(64.dp)
                                             .selectableGroup(),
                                     ) {
                                         TABS

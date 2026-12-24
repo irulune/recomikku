@@ -82,7 +82,7 @@ fun TabbedScreen(
             } else {
                 // KMK <--
                 SearchToolbar(
-                    titleContent = { AppBarTitle(APP_TITLE) },
+                    titleContent = { AppTitle() },
                     searchEnabled = searchEnabled,
                     searchQuery = if (searchEnabled) searchQuery else null,
                     onChangeSearchQuery = onChangeSearchQuery,

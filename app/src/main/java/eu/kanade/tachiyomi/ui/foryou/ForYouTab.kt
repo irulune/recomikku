@@ -46,7 +46,6 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -58,6 +57,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -83,8 +84,8 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import coil3.compose.AsyncImage
-import eu.kanade.presentation.components.APP_TITLE
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.AppTitle
 import eu.kanade.presentation.components.UpdatesButton
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.network.NetworkHelper
@@ -105,6 +106,7 @@ import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
+import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
@@ -206,11 +208,20 @@ data object ForYouTab : Tab {
             .map { it.copy(items = it.items.distinctBy(Pick::id)) }
             .filter { it.items.isNotEmpty() }
 
+        val listState = rememberLazyListState()
+        val solid by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || result == null } }
+
         Scaffold(
-            topBar = { scrollBehavior ->
+            topBar = {
+                val background = MaterialTheme.colorScheme.background
                 AppBar(
-                    title = APP_TITLE,
-                    scrollBehavior = scrollBehavior,
+                    titleContent = { AppTitle() },
+                    modifier = if (solid) {
+                        Modifier
+                    } else {
+                        Modifier.background(Brush.verticalGradient(listOf(background, Color.Transparent)))
+                    },
+                    backgroundColor = if (solid) background else Color.Transparent,
                     actions = {
                         IconButton(onClick = { openRecom("/profile") }) {
                             Icon(Icons.Outlined.AccountCircle, stringResource(KMR.strings.for_you_profile))
@@ -219,13 +230,6 @@ data object ForYouTab : Tab {
                             Icon(Icons.Outlined.Search, stringResource(MR.strings.action_search))
                         }
                         UpdatesButton()
-                        IconButton(onClick = { attempt++ }, enabled = !loading) {
-                            if (loading) {
-                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Outlined.Refresh, stringResource(KMR.strings.for_you_refresh))
-                            }
-                        }
                     },
                 )
             },
@@ -236,6 +240,12 @@ data object ForYouTab : Tab {
                 failed -> 1
                 else -> 0
             }
+            PullRefresh(
+                refreshing = loading && result != null,
+                enabled = !loading,
+                onRefresh = { attempt++ },
+                indicatorPadding = padding,
+            ) {
             Crossfade(state, animationSpec = tween(350), label = "forYou") { current ->
                 when (current) {
                     0 -> Skeleton(Modifier.padding(padding))
@@ -249,19 +259,26 @@ data object ForYouTab : Tab {
                             Text(stringResource(KMR.strings.for_you_retry))
                         }
                     }
-                    else -> LazyColumn(contentPadding = padding) {
-                        result?.let { item { Account(it, openRecom) } }
+                    else -> LazyColumn(
+                        state = listState,
+                        contentPadding = PaddingValues(bottom = padding.calculateBottomPadding()),
+                    ) {
                         if (shelves.isEmpty()) {
-                            item { Text(stringResource(KMR.strings.for_you_empty), Modifier.padding(20.dp)) }
+                            item { Text(stringResource(KMR.strings.for_you_empty), Modifier.padding(padding).padding(20.dp)) }
                         } else {
-                            item { Billboard(shelves.first().items.take(5), selected != null) { selected = it } }
+                            item {
+                                val height = Modifier.fillParentMaxHeight(0.75f)
+                                Billboard(shelves.first().items.take(5), selected != null, height) { selected = it }
+                            }
                         }
+                        result?.takeIf { !it.signedIn || it.needsTaste }?.let { item { Account(it, openRecom) } }
                         itemsIndexed(shelves, key = { index, shelf -> "$index-${shelf.name}" }) { index, shelf ->
                             ShelfRow(shelf, ranked = index == 0, Modifier.animateItem()) { selected = it }
                         }
                         item { Spacer(Modifier.height(24.dp)) }
                     }
                 }
+            }
             }
         }
 
@@ -324,7 +341,7 @@ private fun Cover(pick: Pick, modifier: Modifier) {
 }
 
 @Composable
-private fun Billboard(picks: List<Pick>, paused: Boolean, onSelect: (Pick) -> Unit) {
+private fun Billboard(picks: List<Pick>, paused: Boolean, modifier: Modifier, onSelect: (Pick) -> Unit) {
     val pager = rememberPagerState { picks.size }
     val motion = rememberMotion()
     LaunchedEffect(pager.settledPage, paused, picks.size) {
@@ -340,11 +357,9 @@ private fun Billboard(picks: List<Pick>, paused: Boolean, onSelect: (Pick) -> Un
         zoom.snapTo(1f)
         if (motion) zoom.animateTo(1.08f, tween(6_500, easing = LinearEasing))
     }
-    HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 20.dp), pageSpacing = 12.dp) { page ->
+    HorizontalPager(pager, modifier) { page ->
         val pick = picks[page]
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(4f / 5f).pressable { onSelect(pick) }.clip(RoundedCornerShape(24.dp)),
-        ) {
+        Box(Modifier.fillMaxSize().clipToBounds().pressable { onSelect(pick) }) {
             Cover(
                 pick,
                 Modifier.matchParentSize().graphicsLayer {
@@ -474,14 +489,6 @@ private fun Account(result: ForYou, open: (String) -> Unit) {
             items(links) { (label, path) ->
                 FilledTonalButton(onClick = { open(path) }) { Text(stringResource(label)) }
             }
-        }
-        if (result.signedIn) {
-            Text(
-                stringResource(KMR.strings.for_you_synced),
-                Modifier.padding(horizontal = 20.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
