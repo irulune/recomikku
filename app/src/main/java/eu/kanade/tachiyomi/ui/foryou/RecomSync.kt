@@ -69,6 +69,52 @@ object RecomSync {
         }
     }
 
+    // KMK -->
+    private suspend fun anilistId(manga: Manga) = Injekt.get<GetTracks>().await()
+        .firstOrNull { it.mangaId == manga.id && it.trackerId == ANILIST }
+        ?.remoteId
+
+    private fun post(path: String, body: String) =
+        Request.Builder().url("$SITE$path").header("X-Recomikku", "1")
+            .post(body.toRequestBody("application/json".toMediaType())).build()
+
+    /** 0 when unrated, signed out or unreachable. */
+    suspend fun rating(manga: Manga): Int = withIOContext {
+        runCatching {
+            if (!signedIn()) return@runCatching 0
+            val url = "$SITE/api/rate".toHttpUrl().newBuilder().addQueryParameter("title", manga.title)
+            anilistId(manga)?.let { url.addQueryParameter("anilistId", it.toString()) }
+            Injekt.get<NetworkHelper>().client.newCall(Request.Builder().url(url.build()).build()).execute().use {
+                Json.parseToJsonElement(it.body.string()).jsonObject.getValue("rating").jsonPrimitive.content.toInt()
+            }
+        }.getOrDefault(0)
+    }
+
+    suspend fun rate(manga: Manga, rating: Int): Boolean = withIOContext {
+        runCatching {
+            if (!signedIn()) return@runCatching false
+            val body = buildJsonObject {
+                anilistId(manga)?.let { put("anilistId", it) }
+                put("title", manga.title)
+                put("rating", rating)
+            }.toString()
+            Injekt.get<NetworkHelper>().client.newCall(post("/api/rate", body)).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
+    }
+
+    /** [action] is like, pass or save. */
+    suspend fun swipe(anilistId: Long, action: String): Boolean = withIOContext {
+        runCatching {
+            if (!signedIn()) return@runCatching false
+            val body = buildJsonObject {
+                put("anilistId", anilistId)
+                put("action", action)
+            }.toString()
+            Injekt.get<NetworkHelper>().client.newCall(post("/api/swipe", body)).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
+    }
+    // KMK <--
+
     private suspend fun progress(manga: Manga, justRead: Double?): Progress? {
         val chapters = Injekt.get<GetChaptersByMangaId>().await(manga.id)
         val read = chapters.filter { it.read }.map { it.chapterNumber } + listOfNotNull(justRead)

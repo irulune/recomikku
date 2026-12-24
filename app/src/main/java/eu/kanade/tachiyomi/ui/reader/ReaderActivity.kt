@@ -1,5 +1,9 @@
 package eu.kanade.tachiyomi.ui.reader
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import eu.kanade.presentation.reader.ReaderSideRail
+import eu.kanade.presentation.reader.ReaderChapterPill
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.assist.AssistContent
@@ -335,6 +339,58 @@ class ReaderActivity : BaseActivity() {
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
+                // KMK -->
+                if (!state.menuVisible && state.manga != null && ifSourcesLoaded()) {
+                    var help by remember { mutableStateOf(false) }
+                    val total = remember(state.currentChapter) { runCatching { viewModel.getChapters().size }.getOrDefault(0) }
+                    val number = state.currentChapter?.chapter?.chapter_number?.takeIf { it >= 0 }
+                        ?.toString()?.removeSuffix(".0") ?: "?"
+                    ReaderChapterPill(
+                        label = "Ch.$number / $total",
+                        onPrevious = ::loadPreviousChapter.takeIf { state.viewerChapters?.prevChapter != null },
+                        onNext = ::loadNextChapter.takeIf { state.viewerChapters?.nextChapter != null },
+                        modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp),
+                    )
+                    ReaderSideRail(
+                        autoScrolling = state.autoScroll,
+                        onHome = {
+                            startActivity(
+                                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                            )
+                            finish()
+                        },
+                        onReadingMode = viewModel::openReadingModeSelectDialog,
+                        onComments = ::openChapterInWebView.takeIf { viewModel.getSource() is HttpSource },
+                        onChapterList = viewModel::openChapterListDialog,
+                        onFullscreen = {
+                            val on = !readerPreferences.fullscreen.get()
+                            readerPreferences.fullscreen.set(on)
+                            if (on) {
+                                windowInsetsController.hide(WindowInsetsCompat.Type.systemBars())
+                            } else {
+                                windowInsetsController.show(WindowInsetsCompat.Type.systemBars())
+                            }
+                        },
+                        onAutoScroll = {
+                            if (!state.autoScroll && !state.isAutoScrollEnabled) viewModel.setAutoScrollFrequency("3")
+                            viewModel.toggleAutoScroll(!state.autoScroll)
+                        },
+                        onSettings = viewModel::openSettingsDialog,
+                        onHelp = { help = true },
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
+                    )
+                    if (help) {
+                        AlertDialog(
+                            onDismissRequest = { help = false },
+                            confirmButton = {
+                                TextButton(onClick = { help = false }) { Text(stringResource(MR.strings.action_ok)) }
+                            },
+                            text = { Text(stringResource(KMR.strings.reader_rail_help)) },
+                        )
+                    }
+                }
+                // KMK <--
+
                 if (!state.menuVisible && showPageNumber) {
                     ReaderPageIndicator(
                         // SY -->
