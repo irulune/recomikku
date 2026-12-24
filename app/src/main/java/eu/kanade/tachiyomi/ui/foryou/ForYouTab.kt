@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +49,7 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
+import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.add
@@ -64,7 +66,8 @@ import tachiyomi.presentation.core.components.material.Scaffold
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-private const val FOR_YOU_URL = "https://recom-psi.vercel.app/api/for-you"
+private const val RECOM_URL = "https://recom-psi.vercel.app"
+private const val FOR_YOU_URL = "$RECOM_URL/api/for-you"
 private const val ANILIST_TRACKER = 2L
 
 @Serializable
@@ -74,12 +77,16 @@ private data class Pick(val id: Long, val title: String, val cover: String)
 private data class Shelf(val name: String, val items: List<Pick>)
 
 @Serializable
-private data class ForYou(val shelves: List<Shelf>)
+private data class ForYou(
+    val shelves: List<Shelf>,
+    val signedIn: Boolean = false,
+    val needsTaste: Boolean = false,
+)
 
 private val json = Json { ignoreUnknownKeys = true }
 
 /** Sends only genres and AniList ids from the library, and hides titles already in it. */
-private suspend fun loadPicks(): List<Shelf> = withIOContext {
+private suspend fun loadPicks(): ForYou = withIOContext {
     val library = Injekt.get<GetLibraryManga>().await()
     val ids = Injekt.get<GetTracks>().await().filter { it.trackerId == ANILIST_TRACKER }.map { it.remoteId }
     val body = buildJsonObject {
@@ -90,8 +97,12 @@ private suspend fun loadPicks(): List<Shelf> = withIOContext {
     val owned = library.map { it.manga.title.lowercase() }.toSet()
     Injekt.get<NetworkHelper>().client.newCall(request).execute().use { response ->
         check(response.isSuccessful) { "HTTP ${response.code}" }
-        json.decodeFromString<ForYou>(response.body.string()).shelves
-            .map { shelf -> shelf.copy(items = shelf.items.filter { it.title.lowercase() !in owned }) }
+        val result = json.decodeFromString<ForYou>(response.body.string())
+        result.copy(
+            shelves = result.shelves.map { shelf ->
+                shelf.copy(items = shelf.items.filter { it.title.lowercase() !in owned })
+            },
+        )
     }
 }
 
@@ -99,7 +110,7 @@ data object ForYouTab : Tab {
     @Suppress("unused")
     private fun readResolve(): Any = ForYouTab
 
-    private var cached: List<Shelf>? = null
+    private var cached: ForYou? = null
 
     override val options: TabOptions
         @Composable
@@ -112,7 +123,7 @@ data object ForYouTab : Tab {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        var shelves by remember { mutableStateOf(cached) }
+        var result by remember { mutableStateOf(cached) }
         var failed by remember { mutableStateOf(false) }
         var attempt by remember { mutableIntStateOf(0) }
 
@@ -122,11 +133,17 @@ data object ForYouTab : Tab {
             runCatching { loadPicks() }
                 .onSuccess {
                     cached = it
-                    shelves = it
+                    result = it
                 }
                 .onFailure { failed = true }
         }
 
+        val shelves = result?.shelves
+        // Drop the cache so the tab reloads with the new session after leaving Recom.
+        val openRecom = { path: String ->
+            cached = null
+            navigator.push(WebViewScreen(url = RECOM_URL + path, initialTitle = "Recom"))
+        }
         val hero = shelves?.firstOrNull { it.items.isNotEmpty() }?.items?.first()
 
         Scaffold(
@@ -150,6 +167,7 @@ data object ForYouTab : Tab {
                         style = MaterialTheme.typography.headlineLarge,
                     )
                 }
+                result?.let { item { Account(it, openRecom) } }
                 if (failed) {
                     item { Text("Couldn’t load picks. Check your connection and refresh.", Modifier.padding(20.dp)) }
                 } else if (shelves == null) {
@@ -183,6 +201,23 @@ data object ForYouTab : Tab {
                 }
                 item { Spacer(Modifier.height(24.dp)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun Account(result: ForYou, open: (String) -> Unit) {
+    val links = when {
+        !result.signedIn -> listOf("Sign in to Recom" to "/login", "Create account" to "/signup")
+        result.needsTaste -> listOf("Finish your taste setup" to "/onboarding")
+        else -> listOf("Discover" to "/discover", "Library" to "/library", "Profile" to "/profile")
+    }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(links) { (label, path) ->
+            FilledTonalButton(onClick = { open(path) }) { Text(label) }
         }
     }
 }
