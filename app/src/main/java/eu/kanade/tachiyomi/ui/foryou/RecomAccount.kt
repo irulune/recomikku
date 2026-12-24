@@ -48,7 +48,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -104,9 +108,17 @@ object RecomAuth {
         cookies.flush()
     }
 
-    private fun call(path: String, body: JsonObject? = null, token: String? = null): String {
+    private fun call(
+        path: String,
+        body: JsonElement? = null,
+        token: String? = null,
+        delete: Boolean = false,
+        prefer: String? = null,
+    ): String {
         val request = Request.Builder().url(SUPABASE + path).header("apikey", KEY)
         token?.let { request.header("Authorization", "Bearer $it") }
+        prefer?.let { request.header("Prefer", it) }
+        if (delete) request.delete()
         body?.let { request.post(it.toString().toRequestBody("application/json".toMediaType())) }
         return Injekt.get<NetworkHelper>().client.newCall(request.build()).execute().use { response ->
             val text = response.body.string()
@@ -154,6 +166,62 @@ object RecomAuth {
         val next = call("/auth/v1/token?grant_type=refresh_token", buildJsonObject { put("refresh_token", refresh) })
         write(next)
         Json.parseToJsonElement(next).jsonObject["access_token"]?.jsonPrimitive?.content
+    }
+
+    /** Null when signed out, otherwise whether the taste setup is already done. */
+    suspend fun tasteDone(): Boolean? = withIOContext {
+        val token = token() ?: return@withIOContext null
+        val rows = call("/rest/v1/user_preferences?select=onboarding_completed", token = token)
+        Json.parseToJsonElement(rows).jsonArray.firstOrNull()
+            ?.jsonObject?.get("onboarding_completed")?.jsonPrimitive?.content == "true"
+    }
+
+    /** Writes the same tables as the website's taste setup. */
+    suspend fun saveTaste(genres: Set<String>, styles: Set<String>, tropes: Set<String>, origins: Set<String>) =
+        withIOContext {
+            val token = checkNotNull(token()) { "Sign in again" }
+            val id = Json.parseToJsonElement(call("/auth/v1/user", token = token))
+                .jsonObject.getValue("id").jsonPrimitive.content
+            listOf(
+                Triple("user_genres", "genre", genres),
+                Triple("user_art_preferences", "style", styles),
+                Triple("user_tropes", "trope", tropes),
+            ).forEach { (table, column, values) ->
+                call("/rest/v1/$table?user_id=eq.$id", token = token, delete = true)
+                if (values.isNotEmpty()) {
+                    val rows = buildJsonArray {
+                        values.forEach {
+                            addJsonObject {
+                                put("user_id", id)
+                                put(column, it)
+                            }
+                        }
+                    }
+                    call("/rest/v1/$table", rows, token)
+                }
+            }
+            val old = Json.parseToJsonElement(call("/rest/v1/user_preferences?select=reading", token = token))
+                .jsonArray.firstOrNull()?.jsonObject?.get("reading")?.jsonObject.orEmpty()
+            val row = buildJsonObject {
+                put("user_id", id)
+                put("onboarding_completed", true)
+                put("reading", JsonObject(old + ("origins" to buildJsonArray { origins.forEach { add(it) } })))
+            }
+            call("/rest/v1/user_preferences?on_conflict=user_id", row, token, prefer = "resolution=merge-duplicates")
+            RecomSync.dirty = true
+        }
+
+    /** Popular covers for the onboarding backdrop. */
+    suspend fun popularCovers(): List<String> = withIOContext {
+        val query = "{Page(perPage:30){media(type:MANGA,sort:POPULARITY_DESC,isAdult:false){coverImage{large}}}}"
+        val request = Request.Builder().url("https://graphql.anilist.co")
+            .post(buildJsonObject { put("query", query) }.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        Injekt.get<NetworkHelper>().client.newCall(request).execute().use { response ->
+            Json.parseToJsonElement(response.body.string()).jsonObject.getValue("data")
+                .jsonObject.getValue("Page").jsonObject.getValue("media").jsonArray
+                .map { it.jsonObject.getValue("coverImage").jsonObject.getValue("large").jsonPrimitive.content }
+        }
     }
 
     /** Null when signed out. */
