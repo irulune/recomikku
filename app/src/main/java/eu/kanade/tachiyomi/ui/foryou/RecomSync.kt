@@ -23,6 +23,7 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.track.interactor.GetTracks
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.util.concurrent.ConcurrentHashMap
 
 private const val SITE = "https://recom-psi.vercel.app"
 private const val ANILIST = 2L
@@ -35,7 +36,10 @@ object RecomSync {
     var dirty = false
 
     private val mutex = Mutex()
-    private val sent = mutableSetOf<Progress>()
+    private val sent: MutableSet<Progress> = ConcurrentHashMap.newKeySet()
+
+    /** Call when the account may change, so the next push sends everything again. */
+    fun forgetSent() = sent.clear()
 
     private fun signedIn() = Injekt.get<NetworkHelper>().cookieJar
         .get(SITE.toHttpUrl())

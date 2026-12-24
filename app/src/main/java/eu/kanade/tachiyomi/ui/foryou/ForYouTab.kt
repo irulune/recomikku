@@ -145,6 +145,7 @@ data object ForYouTab : Tab {
         // Drop the cache so the tab reloads with the new session after leaving Recom.
         val openRecom = { path: String ->
             cached = null
+            RecomSync.forgetSent()
             navigator.push(WebViewScreen(url = RECOM_URL + path, initialTitle = "Recom"))
         }
         val hero = shelves?.firstOrNull { it.items.isNotEmpty() }?.items?.first()
