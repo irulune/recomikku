@@ -41,8 +41,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -81,7 +83,9 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.components.APP_TITLE
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.UpdatesButton
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
@@ -99,6 +103,7 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.track.interactor.GetTracks
+import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -204,9 +209,16 @@ data object ForYouTab : Tab {
         Scaffold(
             topBar = { scrollBehavior ->
                 AppBar(
-                    title = stringResource(KMR.strings.for_you),
+                    title = APP_TITLE,
                     scrollBehavior = scrollBehavior,
                     actions = {
+                        IconButton(onClick = { openRecom("/profile") }) {
+                            Icon(Icons.Outlined.AccountCircle, stringResource(KMR.strings.for_you_profile))
+                        }
+                        IconButton(onClick = { navigator.push(GlobalSearchScreen()) }) {
+                            Icon(Icons.Outlined.Search, stringResource(MR.strings.action_search))
+                        }
+                        UpdatesButton()
                         IconButton(onClick = { attempt++ }, enabled = !loading) {
                             if (loading) {
                                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
