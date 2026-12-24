@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -14,13 +15,31 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+      # A merge with the same files and commit count as a tested PR build publishes that APK.
+      - name: Reuse the pull request build
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="Recomikku-$(git rev-parse 'HEAD^{tree}')-$(git rev-list --count HEAD)"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" != push ]; then exit 0; fi
+          # Only artifacts built from this repository, never from a fork
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id // empty')
+          if [ -n "$run" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .conclusion)" = success ]; then
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$name" --dir apks
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.reuse.outputs.found != 'true'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
           java-version-file: .github/.java-version
           distribution: temurin
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      - if: steps.reuse.outputs.found != 'true'
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
       # Optional: a fixed debug keystore lets new builds install over old ones.
       - name: Restore signing key
+        if: steps.reuse.outputs.found != 'true'
         env:
           KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_B64 }}
         run: |
@@ -28,17 +47,23 @@ jobs:
             mkdir -p "$HOME/.android"
             echo "$KEYSTORE" | base64 -d > "$HOME/.android/debug.keystore"
           fi
-      - run: ./gradlew assemblePreview -Penable-updater
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - if: steps.reuse.outputs.found != 'true'
+        run: ./gradlew assemblePreview -Penable-updater
+      - name: Collect APKs
+        if: steps.reuse.outputs.found != 'true'
+        run: |
+          mkdir apks
+          cp app/build/outputs/apk/preview/*arm64-v8a*.apk apks/Recomikku-arm64.apk
+          cp app/build/outputs/apk/preview/*universal*.apk apks/Recomikku-universal.apk
+      - if: steps.reuse.outputs.found != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: Recomikku-arm64
-          path: app/build/outputs/apk/preview/*arm64-v8a*.apk
+          name: ${{ steps.reuse.outputs.name }}
+          path: |
+            apks/*.apk
       - name: Publish release
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir dist
-          cp app/build/outputs/apk/preview/*arm64-v8a*.apk dist/Recomikku-arm64.apk
-          cp app/build/outputs/apk/preview/*universal*.apk dist/Recomikku-universal.apk
-          gh release create "r$(git rev-list --count HEAD)" dist/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Recomikku build ${{ github.run_number }}" --notes "Android 8.0 or newer. Use the arm64 file on most phones."
+          gh release create "r$(git rev-list --count HEAD)" apks/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Recomikku build ${{ github.run_number }}" --notes "Android 8.0 or newer. Use the arm64 file on most phones."
