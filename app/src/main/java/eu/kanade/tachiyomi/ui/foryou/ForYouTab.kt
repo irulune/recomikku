@@ -90,6 +90,7 @@ import eu.kanade.presentation.components.UpdatesButton
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
+import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
@@ -178,6 +179,9 @@ data object ForYouTab : Tab {
         var attempt by remember { mutableIntStateOf(0) }
         var selected by remember { mutableStateOf<Pick?>(null) }
 
+        // Releases the splash screen now that this is the first tab.
+        LaunchedEffect(Unit) { (context as? MainActivity)?.ready = true }
+
         LaunchedEffect(attempt) {
             if (attempt == 0 && cached != null && !RecomSync.dirty) return@LaunchedEffect
             failed = false
@@ -230,7 +234,7 @@ data object ForYouTab : Tab {
                         IconButton(onClick = { openRecom("/profile") }) {
                             Icon(Icons.Outlined.AccountCircle, stringResource(KMR.strings.for_you_profile))
                         }
-                        IconButton(onClick = { navigator.push(GlobalSearchScreen()) }) {
+                        IconButton(onClick = { navigator.push(RecomSearchScreen()) }) {
                             Icon(Icons.Outlined.Search, stringResource(MR.strings.action_search))
                         }
                         UpdatesButton()

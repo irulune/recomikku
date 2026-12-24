@@ -91,8 +91,8 @@ object HomeScreen : Screen() {
     private const val TabNavigatorKey = "HomeTabs"
 
     private val TABS = listOf(
-        LibraryTab,
         ForYouTab,
+        LibraryTab,
         BrowseTab,
         MoreTab,
     )
@@ -109,7 +109,7 @@ object HomeScreen : Screen() {
         // SY <--
 
         TabNavigator(
-            tab = LibraryTab,
+            tab = ForYouTab,
             key = TabNavigatorKey,
         ) { tabNavigator ->
             // Provide usable navigator to content screen
@@ -184,7 +184,7 @@ object HomeScreen : Screen() {
 
             val goToLibraryTab = { tabNavigator.current = LibraryTab }
 
-            BackHandler(enabled = tabNavigator.current != LibraryTab, onBack = goToLibraryTab)
+            BackHandler(enabled = tabNavigator.current != ForYouTab, onBack = { tabNavigator.current = ForYouTab })
 
             LaunchedEffect(Unit) {
                 launch {
