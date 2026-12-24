@@ -44,6 +44,12 @@ The For you tab sends your library's genres and AniList ids to recom-psi.vercel.
 
 APKs are written to `app/build/outputs/apk/preview/`. Every push to `master` publishes a release.
 
+## AI disclosure
+
+**Q: Is there any AI involved?**
+
+A: Yes, this project is vibe coded with myself reviewing all the code and type checks it, if you are considering not to install, contribute, or interact with this project. you are welcome. AI generated code does not always mean slop, it is efficiency.
+
 ## Credits and license
 
 Built on [Komikku](https://github.com/komikku-app/komikku), [TachiyomiSY](https://github.com/jobobby04/TachiyomiSY) and [Mihon](https://github.com/mihonapp/mihon). Licensed under [Apache 2.0](./LICENSE). Not affiliated with those teams.
