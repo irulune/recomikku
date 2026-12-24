@@ -1,3 +1,11 @@
+# Recomikku
+
+An unofficial fork of [Komikku](https://github.com/komikku-app/komikku) with a For you tab powered by Recom. Licensed under Apache 2.0, like the original. Not affiliated with the Komikku or Mihon teams.
+
+The For you tab sends your library’s genres and AniList ids to recom-psi.vercel.app.
+
+---
+
 <div align="center">
 
 <a href="https://komikku-app.github.io">
