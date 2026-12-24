@@ -2,19 +2,20 @@ package eu.kanade.presentation.browse.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Error
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.SkeletonBlock
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -80,17 +82,20 @@ fun GlobalSearchResultItem(
 
 @Composable
 fun GlobalSearchLoadingResultItem() {
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = MaterialTheme.padding.medium),
+            .horizontalScroll(rememberScrollState(), enabled = false)
+            .padding(MaterialTheme.padding.small),
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
     ) {
-        CircularProgressIndicator(
-            modifier = Modifier
-                .size(16.dp)
-                .align(Alignment.Center),
-            strokeWidth = 2.dp,
-        )
+        repeat(4) {
+            Column(Modifier.width(96.dp)) {
+                SkeletonBlock(Modifier.fillMaxWidth().aspectRatio(2f / 3f))
+                Spacer(Modifier.height(8.dp))
+                SkeletonBlock(Modifier.fillMaxWidth(0.8f).height(12.dp))
+            }
+        }
     }
 }
 
