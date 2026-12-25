@@ -116,7 +116,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-private const val RECOM_URL = "https://recom-psi.vercel.app"
+private const val RECOM_URL = "https://getrecom.vercel.app"
 private const val FOR_YOU_URL = "$RECOM_URL/api/for-you"
 private const val ANILIST_TRACKER = 2L
 

@@ -71,18 +71,40 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.Base64
 
-private const val SITE = "https://recom-psi.vercel.app"
+private const val SITE = "https://getrecom.vercel.app"
 private const val SUPABASE = "https://tctufwyzazypjzwwioip.supabase.co"
 
 // Publishable key: safe to ship, row level security protects the data.
 private const val KEY = "sb_publishable_69xpmH4jMupVhMQkKwVx3g_fji10dvZ"
 private const val COOKIE = "sb-tctufwyzazypjzwwioip-auth-token"
 
+// KMK -->
+private const val OLD_SITE = "https://recom-psi.vercel.app"
+
+/** Carries a sign-in from Recom's earlier address over to the current one, so moving doesn't sign anyone out. */
+internal fun moveRecomSession() {
+    val cookies = CookieManager.getInstance()
+    fun session(site: String) = cookies.getCookie(site).orEmpty().split("; ").filter { it.startsWith(COOKIE) }
+
+    val old = session(OLD_SITE)
+    if (old.isEmpty()) return
+    val moved = session(SITE).isNotEmpty()
+    old.forEach {
+        if (!moved) cookies.setCookie(SITE, "$it; Path=/; Max-Age=34560000; Secure; SameSite=Lax")
+        cookies.setCookie(OLD_SITE, "${it.substringBefore('=')}=; Path=/; Max-Age=0")
+    }
+    cookies.flush()
+}
+// KMK <--
+
 /** Keeps the session in the same cookie the website uses, so native and web sign-in are one session. */
 object RecomAuth {
     private val mutex = Mutex()
 
     private fun read(): JsonObject? = runCatching {
+        // KMK -->
+        moveRecomSession()
+        // KMK <--
         val jar = CookieManager.getInstance().getCookie(SITE).orEmpty().split("; ")
             .associate { it.substringBefore('=') to it.substringAfter('=') }
         val raw = jar[COOKIE]

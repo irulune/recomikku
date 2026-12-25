@@ -34,7 +34,7 @@ Requires Android 8.0 or newer. If Android refuses to install an update over an o
 
 ## Privacy
 
-The For you tab sends your library's genres and AniList ids to recom-psi.vercel.app (Recom's earlier address). While signed in, the titles you have read and your latest chapter are sent too. If you sign in with email, the app sends your email and password to Recom's sign-in service (hosted on Supabase) and keeps the session cookie, not your password. The setup screen loads popular covers from AniList.
+The For you tab sends your library's genres and AniList ids to getrecom.vercel.app. While signed in, the titles you have read and your latest chapter are sent too. If you sign in with email, the app sends your email and password to Recom's sign-in service (hosted on Supabase) and keeps the session cookie, not your password. The setup screen loads popular covers from AniList.
 
 ## Build
 
