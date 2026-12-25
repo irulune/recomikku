@@ -218,6 +218,12 @@ class MainActivity : BaseActivity() {
             return
         }
 
+        // KMK -->
+        if (isLaunch) {
+            eu.kanade.tachiyomi.ui.foryou.RecomSync.launchSync()
+        }
+        // KMK <--
+
         // SY -->
         @Suppress("KotlinConstantConditions")
         val hasDebugOverlay = (isDebugBuildType || BuildConfig.BUILD_TYPE == "releaseTest")
