@@ -282,7 +282,7 @@ object HomeScreen : Screen() {
                 label = label,
                 symbol = symbol,
                 contentDescription = label,
-                badge = if (count > 0) GlasmioBarButtonItemBadge.count(count) else null,
+                badge = if (count > 0) GlasmioBarButtonItemBadge.badgeWithCount(count) else null,
             )
         }
         val expanded = remember { mutableFloatStateOf(0f) }
