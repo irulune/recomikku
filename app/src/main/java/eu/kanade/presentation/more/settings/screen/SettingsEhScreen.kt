@@ -25,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import eu.kanade.domain.source.interactor.ToggleIncognito
+import eu.kanade.presentation.components.AppSwitch
 import eu.kanade.presentation.library.components.SyncFavoritesWarningDialog
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
@@ -701,7 +701,7 @@ object SettingsEhScreen : SearchableSettings {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(text = title)
-            Switch(checked = value, onCheckedChange = null)
+            AppSwitch(checked = value, onCheckedChange = null)
         }
     }
 

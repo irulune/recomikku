@@ -1,7 +1,11 @@
 package eu.kanade.presentation.more.settings.widget
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Preview
 import androidx.compose.material3.Icon
@@ -9,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
@@ -18,6 +23,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.LocalGlasmio
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 
@@ -34,6 +41,7 @@ fun TextPreferenceWidget(
     widget: @Composable (() -> Unit)? = null,
     onPreferenceClick: (() -> Unit)? = null,
 ) {
+    val glasmio = LocalGlasmio.current
     BasePreferenceWidget(
         modifier = modifier,
         title = title,
@@ -64,22 +72,35 @@ fun TextPreferenceWidget(
         } else {
             null
         },
-        icon = {
-            if (icon != null && icon is ImageVector) {
-                Icon(
-                    imageVector = icon,
-                    tint = iconTint,
-                    contentDescription = null,
-                )
-                // KMK -->
-            } else if (icon != null && icon is Painter) {
-                Icon(
-                    painter = icon,
-                    tint = iconTint,
-                    contentDescription = null,
-                )
-                // KMK <--
+        icon = if (icon is ImageVector || icon is Painter) {
+            tile@{
+                if (!glasmio) {
+                    if (icon is ImageVector) {
+                        Icon(imageVector = icon, tint = iconTint, contentDescription = null)
+                    } else if (icon is Painter) {
+                        Icon(painter = icon, tint = iconTint, contentDescription = null)
+                    }
+                    return@tile
+                }
+                // Settings-style icon tile
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(30.dp)
+                        .background(iconTint, RoundedCornerShape(7.dp)),
+                ) {
+                    val tint = MaterialTheme.colorScheme.onPrimary
+                    // SY -->
+                    if (icon is ImageVector) {
+                        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                    } else if (icon is Painter) {
+                        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                    }
+                    // SY <--
+                }
             }
+        } else {
+            null
         },
         onClick = onPreferenceClick,
         widget = widget,

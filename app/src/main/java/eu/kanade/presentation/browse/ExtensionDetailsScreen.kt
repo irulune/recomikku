@@ -28,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
@@ -49,6 +48,7 @@ import eu.kanade.domain.extension.interactor.ExtensionSourceItem
 import eu.kanade.presentation.browse.components.ExtensionIcon
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
+import eu.kanade.presentation.components.AppSwitch
 import eu.kanade.presentation.components.WarningBanner
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TrailingWidgetBuffer
@@ -388,7 +388,7 @@ private fun DetailsHeader(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Switch(
+                    AppSwitch(
                         checked = extIncognitoMode,
                         onCheckedChange = onExtIncognitoChange,
                         modifier = Modifier.padding(start = TrailingWidgetBuffer),
@@ -472,7 +472,7 @@ private fun SourceSwitchPreference(
                     }
                 }
 
-                Switch(
+                AppSwitch(
                     checked = source.enabled,
                     onCheckedChange = null,
                     modifier = Modifier.padding(start = TrailingWidgetBuffer),

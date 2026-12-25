@@ -9,6 +9,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -45,6 +47,9 @@ import eu.kanade.presentation.theme.colorscheme.TidalWaveColorScheme
 import eu.kanade.presentation.theme.colorscheme.YinYangColorScheme
 import eu.kanade.presentation.theme.colorscheme.YotsubaColorScheme
 import eu.kanade.tachiyomi.R
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.GlassAppearance
+import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -104,19 +109,41 @@ private fun BaseTachiyomiTheme(
 ) {
     val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
-    MaterialExpressiveTheme(
-        colorScheme = remember(appTheme, isDark, isAmoled) {
-            getThemeColorScheme(
-                context = context,
-                appTheme = appTheme,
+    val uiPreferences = remember { Injekt.get<UiPreferences>() }
+    // Read once: turning it on or off recreates the activity
+    val glasmio = remember { supportsGlasmio() && uiPreferences.glasmioEnabled.get() }
+    val colorScheme = remember(appTheme, isDark, isAmoled, glasmio) {
+        val scheme = getThemeColorScheme(
+            context = context,
+            appTheme = appTheme,
+            isDark = isDark,
+            isAmoled = isAmoled,
+        )
+        if (glasmio && appTheme == AppTheme.DEFAULT) scheme.iosNeutrals(isDark, isAmoled) else scheme
+    }
+    if (glasmio) {
+        val reduceTransparency by uiPreferences.glasmioReduceTransparency.collectAsState()
+        val refraction by uiPreferences.glasmioRefraction.collectAsState()
+        CompositionLocalProvider(LocalGlasmio provides true) {
+            GlasmioTheme(
                 isDark = isDark,
-                isAmoled = isAmoled,
+                colorScheme = colorScheme,
+                typography = IosTypography,
+                appearance = GlassAppearance(
+                    liquidGlassEnabled = refraction,
+                    reduceTransparency = reduceTransparency,
+                ),
+                content = content,
             )
-        },
-        shapes = RecomShapes,
-        typography = RecomTypography,
-        content = content,
-    )
+        }
+    } else {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            shapes = RecomShapes,
+            typography = RecomTypography,
+            content = content,
+        )
+    }
 }
 
 private val RecomShapes = Shapes(
@@ -165,6 +192,47 @@ private val RecomTypography = Typography().let { base ->
         labelLarge = base.labelLarge.copy(fontFamily = Bricolage),
         labelMedium = base.labelMedium.copy(fontFamily = Bricolage),
         labelSmall = base.labelSmall.copy(fontFamily = Bricolage),
+    )
+}
+
+// Apple text style sizes and tracking, set in the system font
+private val IosTypography = Typography().let { base ->
+    base.copy(
+        displayLarge = base.displayLarge.copy(fontSize = 48.sp, lineHeight = 56.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp),
+        displayMedium = base.displayMedium.copy(fontSize = 40.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
+        displaySmall = base.displaySmall.copy(fontSize = 34.sp, lineHeight = 41.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
+        headlineLarge = base.headlineLarge.copy(fontSize = 34.sp, lineHeight = 41.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
+        headlineMedium = base.headlineMedium.copy(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
+        headlineSmall = base.headlineSmall.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
+        titleLarge = base.titleLarge.copy(fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
+        titleMedium = base.titleMedium.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp),
+        titleSmall = base.titleSmall.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
+        bodyLarge = base.bodyLarge.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.3).sp),
+        bodyMedium = base.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.2).sp),
+        bodySmall = base.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.1).sp),
+        labelLarge = base.labelLarge.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp),
+        labelMedium = base.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, letterSpacing = (0).sp),
+        labelSmall = base.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = (0).sp),
+    )
+}
+
+/** iOS grouped-background neutrals for the default theme. Other themes keep their own surfaces. */
+private fun ColorScheme.iosNeutrals(isDark: Boolean, isAmoled: Boolean): ColorScheme {
+    val page = if (isDark) Color.Black else Color(0xFFF2F2F7)
+    val group = when {
+        !isDark -> Color.White
+        isAmoled -> Color(0xFF121214)
+        else -> Color(0xFF1C1C1E)
+    }
+    val raised = if (isDark) Color(0xFF2C2C2E) else Color.White
+    return copy(
+        background = page,
+        surface = page,
+        surfaceContainerLowest = page,
+        surfaceContainerLow = group,
+        surfaceContainer = group,
+        surfaceContainerHigh = raised,
+        outlineVariant = if (isDark) Color(0xFF38383A) else Color(0xFFD1D1D6),
     )
 }
 

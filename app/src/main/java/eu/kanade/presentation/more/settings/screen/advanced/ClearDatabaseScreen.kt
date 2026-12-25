@@ -14,7 +14,6 @@ import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +37,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.browse.components.SourceIcon
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
+import eu.kanade.presentation.components.AppSwitch
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
@@ -95,7 +95,7 @@ class ClearDatabaseScreen : Screen() {
                                         text = stringResource(MR.strings.clear_db_exclude_read),
                                         modifier = Modifier.weight(1f),
                                     )
-                                    Switch(
+                                    AppSwitch(
                                         checked = keepReadManga,
                                         onCheckedChange = { keepReadManga = it },
                                     )

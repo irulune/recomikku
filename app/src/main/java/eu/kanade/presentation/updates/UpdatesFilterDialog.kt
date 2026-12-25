@@ -11,12 +11,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import eu.kanade.presentation.components.AppSwitch
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.tachiyomi.ui.updates.UpdatesSettingsScreenModel
@@ -103,7 +103,7 @@ private fun ColumnScope.FilterSheet(
             style = MaterialTheme.typography.bodyMedium,
         )
 
-        Switch(
+        AppSwitch(
             checked = filterExcludedScanlators,
             // KMK -->
             onCheckedChange = { screenModel.toggleSwitch(UpdatesPreferences::filterExcludedScanlators) },
@@ -130,7 +130,7 @@ private fun ColumnScope.FilterSheet(
             style = MaterialTheme.typography.bodyMedium,
         )
 
-        Switch(
+        AppSwitch(
             checked = panoramaCover,
             onCheckedChange = { screenModel.toggleSwitch(UpdatesPreferences::usePanoramaCover) },
         )

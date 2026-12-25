@@ -5,12 +5,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Preview
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import eu.kanade.presentation.components.AppSwitch
+import eu.kanade.presentation.theme.LocalGlasmio
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 
 @Composable
@@ -31,9 +32,10 @@ fun SwitchPreferenceWidget(
         subtitle = subtitle,
         icon = icon,
         widget = {
-            Switch(
+            AppSwitch(
                 checked = checked,
-                onCheckedChange = null,
+                // Glasmio's switch handles its own taps
+                onCheckedChange = if (LocalGlasmio.current) onCheckedChanged else null,
                 modifier = Modifier.padding(start = TrailingWidgetBuffer),
             )
         },
