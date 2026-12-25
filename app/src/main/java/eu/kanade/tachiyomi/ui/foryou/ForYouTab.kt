@@ -116,7 +116,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-private const val RECOM_URL = "https://recom-psi.vercel.app"
+private const val RECOM_URL = "https://getrecom.vercel.app"
 private const val FOR_YOU_URL = "$RECOM_URL/api/for-you"
 private const val ANILIST_TRACKER = 2L
 
@@ -269,39 +269,39 @@ data object ForYouTab : Tab {
                 onRefresh = { attempt++ },
                 indicatorPadding = padding,
             ) {
-            Crossfade(state, animationSpec = tween(350), label = "forYou") { current ->
-                when (current) {
-                    0 -> Skeleton(Modifier.padding(padding))
-                    1 -> Column(
-                        Modifier.fillMaxSize().padding(padding).padding(32.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(stringResource(KMR.strings.for_you_load_error), textAlign = TextAlign.Center)
-                        Button(onClick = { attempt++ }, modifier = Modifier.padding(top = 16.dp)) {
-                            Text(stringResource(KMR.strings.for_you_retry))
-                        }
-                    }
-                    else -> LazyColumn(
-                        state = listState,
-                        contentPadding = PaddingValues(bottom = padding.calculateBottomPadding()),
-                    ) {
-                        if (shelves.isEmpty()) {
-                            item { Text(stringResource(KMR.strings.for_you_empty), Modifier.padding(padding).padding(20.dp)) }
-                        } else {
-                            item {
-                                val height = Modifier.fillParentMaxHeight(if (isTabletUi()) 0.65f else 0.75f)
-                                Billboard(shelves.first().items.take(5), selected != null, height) { selected = it }
+                Crossfade(state, animationSpec = tween(350), label = "forYou") { current ->
+                    when (current) {
+                        0 -> Skeleton(Modifier.padding(padding))
+                        1 -> Column(
+                            Modifier.fillMaxSize().padding(padding).padding(32.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(stringResource(KMR.strings.for_you_load_error), textAlign = TextAlign.Center)
+                            Button(onClick = { attempt++ }, modifier = Modifier.padding(top = 16.dp)) {
+                                Text(stringResource(KMR.strings.for_you_retry))
                             }
                         }
-                        result?.takeIf { !it.signedIn || it.needsTaste }?.let { item { Account(it, openRecom) } }
-                        itemsIndexed(shelves, key = { index, shelf -> "$index-${shelf.name}" }) { index, shelf ->
-                            ShelfRow(shelf, ranked = index == 0, Modifier.animateItem()) { selected = it }
+                        else -> LazyColumn(
+                            state = listState,
+                            contentPadding = PaddingValues(bottom = padding.calculateBottomPadding()),
+                        ) {
+                            if (shelves.isEmpty()) {
+                                item { Text(stringResource(KMR.strings.for_you_empty), Modifier.padding(padding).padding(20.dp)) }
+                            } else {
+                                item {
+                                    val height = Modifier.fillParentMaxHeight(if (isTabletUi()) 0.65f else 0.75f)
+                                    Billboard(shelves.first().items.take(5), selected != null, height) { selected = it }
+                                }
+                            }
+                            result?.takeIf { !it.signedIn || it.needsTaste }?.let { item { Account(it, openRecom) } }
+                            itemsIndexed(shelves, key = { index, shelf -> "$index-${shelf.name}" }) { index, shelf ->
+                                ShelfRow(shelf, ranked = index == 0, Modifier.animateItem()) { selected = it }
+                            }
+                            item { Spacer(Modifier.height(24.dp)) }
                         }
-                        item { Spacer(Modifier.height(24.dp)) }
                     }
                 }
-            }
             }
         }
 

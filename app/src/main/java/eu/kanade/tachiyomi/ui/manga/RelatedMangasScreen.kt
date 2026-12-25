@@ -47,7 +47,7 @@ fun RelatedMangasScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     Scaffold(
-            tabletMaxWidth = Dp.Unspecified,
+        tabletMaxWidth = Dp.Unspecified,
         topBar = { scrollBehavior ->
             if (bulkFavoriteState.selectionMode) {
                 BulkSelectionToolbar(

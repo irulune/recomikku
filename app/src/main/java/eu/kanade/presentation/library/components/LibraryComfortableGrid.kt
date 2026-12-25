@@ -21,6 +21,9 @@ internal fun LibraryComfortableGrid(
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
     // KMK -->
+    header: (@Composable () -> Unit)? = null,
+    // KMK <--
+    // KMK -->
     usePanoramaCover: Boolean = false,
     // KMK <--
 ) {
@@ -29,6 +32,9 @@ internal fun LibraryComfortableGrid(
         columns = columns,
         contentPadding = contentPadding,
     ) {
+        // KMK -->
+        headerItem(header)
+        // KMK <--
         globalSearchItem(searchQuery, onGlobalSearchClicked)
 
         items(

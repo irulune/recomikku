@@ -25,7 +25,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.concurrent.ConcurrentHashMap
 
-private const val SITE = "https://recom-psi.vercel.app"
+private const val SITE = "https://getrecom.vercel.app"
 private const val ANILIST = 2L
 
 private data class Progress(
@@ -49,9 +49,14 @@ object RecomSync {
     /** Call when the account may change, so the next push sends everything again. */
     fun forgetSent() = sent.clear()
 
-    private fun signedIn() = Injekt.get<NetworkHelper>().cookieJar
-        .get(SITE.toHttpUrl())
-        .any { it.name.startsWith("sb-") && "auth-token" in it.name }
+    private fun signedIn(): Boolean {
+        // KMK -->
+        moveRecomSession()
+        // KMK <--
+        return Injekt.get<NetworkHelper>().cookieJar
+            .get(SITE.toHttpUrl())
+            .any { it.name.startsWith("sb-") && "auth-token" in it.name }
+    }
 
     /** [justRead] covers the chapter that may not be saved to the database yet. */
     suspend fun push(manga: Manga, justRead: Double? = null) = withIOContext {

@@ -12,12 +12,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -26,16 +26,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
-import eu.kanade.tachiyomi.util.system.toast
-import kotlinx.coroutines.launch
+import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -47,8 +46,7 @@ class RecomDiscoverScreen(private val picks: ArrayList<Pick>) : Screen() {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        val context = LocalContext.current
-        val scope = rememberCoroutineScope()
+        val screenModel = rememberScreenModel { RecomDiscoverScreenModel() }
         var index by rememberSaveable { mutableIntStateOf(0) }
         var x by remember { mutableFloatStateOf(0f) }
         var y by remember { mutableFloatStateOf(0f) }
@@ -59,11 +57,25 @@ class RecomDiscoverScreen(private val picks: ArrayList<Pick>) : Screen() {
             index++
             x = 0f
             y = 0f
-            scope.launch { if (!RecomSync.swipe(pick.id, action)) context.toast(KMR.strings.recom_not_saved) }
+            screenModel.swipe(pick.id, action)
+        }
+
+        fun undo() {
+            if (screenModel.undo()) index--
         }
 
         Scaffold(
-            topBar = { AppBar(title = stringResource(KMR.strings.recom_discover), navigateUp = navigator::pop) },
+            topBar = {
+                AppBar(
+                    title = stringResource(KMR.strings.recom_discover),
+                    navigateUp = navigator::pop,
+                    actions = {
+                        TextButton(onClick = ::undo, enabled = screenModel.canUndo) {
+                            Text(stringResource(MR.strings.action_undo))
+                        }
+                    },
+                )
+            },
         ) { padding ->
             Column(
                 Modifier.fillMaxSize().padding(padding).padding(16.dp),

@@ -1,18 +1,23 @@
 package eu.kanade.presentation.library.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Tab
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import eu.kanade.presentation.category.visualName
 import tachiyomi.domain.category.model.Category
-import tachiyomi.presentation.core.components.material.TabText
 
 @Composable
 internal fun LibraryTabs(
@@ -23,28 +28,30 @@ internal fun LibraryTabs(
 ) {
     val currentPageIndex = pagerState.currentPage.coerceAtMost(categories.lastIndex)
     Column(modifier = Modifier.zIndex(2f)) {
-        PrimaryScrollableTabRow(
-            selectedTabIndex = currentPageIndex,
-            edgePadding = 0.dp,
-            // TODO: use default when width is fixed upstream
-            // https://issuetracker.google.com/issues/242879624
-            divider = {},
+        // KMK -->
+        val list = rememberLazyListState()
+        LaunchedEffect(currentPageIndex) {
+            // Keep the previous chip in view, so it is clear there is more to the left
+            list.animateScrollToItem((currentPageIndex - 1).coerceAtLeast(0))
+        }
+        LazyRow(
+            state = list,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            categories.forEachIndexed { index, category ->
-                Tab(
+            itemsIndexed(categories) { index, category ->
+                val count = getItemCountForCategory(category)
+                FilterChip(
                     selected = currentPageIndex == index,
                     onClick = { onTabItemClick(index) },
-                    text = {
-                        TabText(
-                            text = category.visualName,
-                            badgeCount = getItemCountForCategory(category),
-                        )
+                    label = {
+                        Text(if (count == null) category.visualName else "${category.visualName}  $count")
                     },
-                    unselectedContentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = CircleShape,
                 )
             }
         }
-
-        HorizontalDivider()
+        // KMK <--
     }
 }

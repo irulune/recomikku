@@ -279,4 +279,9 @@
     <string name="recom_pass">Pass</string>
     <string name="recom_save">Save</string>
     <string name="recom_details">Details</string>
+    <string name="recom_continue_reading">Continue reading</string>
+    <string name="recom_browse_genre">Browse by genre</string>
+    <string name="recom_trending">Trending now</string>
+    <string name="recom_results">Results</string>
+    <string name="recom_all_genres">All genres</string>
 </resources>

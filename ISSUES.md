@@ -160,3 +160,7 @@ Severity: **race** = only under a thread-timing window, **minor** = small user i
   - Page opens: on device 1, add X and don't sync. On device 2, still on v1.14.1, open X's page without adding it, then sync (or sync later from v1.14.2, which no longer stamps opens but still sends the old stamp). Update device 1 and sync: X leaves its library.
 - **Fix:** none from stored data, which doesn't record the migration time or tell a page open from a removal, and the sync file doesn't record which build wrote a time either. Only times stamped before migration 49 runs on every syncing device are affected: since then the trigger stamps the time of each add and removal, a migration included.
 - **Upstream:** not applicable; `favorite_modified_at` sync is Komikku's.
+
+## Library: the Continue reading card skips merged entries
+
+`LibraryScreenModel` picks the card from library history, which records a merged entry's chapters under the child manga. Children aren't library entries, so reading a merged entry doesn't bring it to the card. A fix would map the child back to its merged manga before filtering.

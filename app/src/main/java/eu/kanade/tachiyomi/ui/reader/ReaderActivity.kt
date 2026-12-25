@@ -1,13 +1,5 @@
 package eu.kanade.tachiyomi.ui.reader
 
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import eu.kanade.presentation.reader.ReaderSideRail
-import eu.kanade.presentation.reader.ReaderChapterPill
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.assist.AssistContent
@@ -34,17 +26,23 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,9 +75,11 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.reader.ChapterListDialog
 import eu.kanade.presentation.reader.DisplayRefreshHost
 import eu.kanade.presentation.reader.OrientationSelectDialog
+import eu.kanade.presentation.reader.ReaderChapterPill
 import eu.kanade.presentation.reader.ReaderContentOverlay
 import eu.kanade.presentation.reader.ReaderPageActionsDialog
 import eu.kanade.presentation.reader.ReaderPageIndicator
+import eu.kanade.presentation.reader.ReaderSideRail
 import eu.kanade.presentation.reader.ReadingModeSelectDialog
 import eu.kanade.presentation.reader.appbars.NavBarType
 import eu.kanade.presentation.reader.appbars.ReaderAppBars
@@ -358,43 +358,43 @@ class ReaderActivity : BaseActivity() {
                         railVisible = false
                     }
                     AnimatedVisibility(railVisible, Modifier.align(Alignment.TopEnd), fadeIn(), fadeOut()) {
-                    ReaderChapterPill(
-                        label = "Ch.$number / $total",
-                        onPrevious = ::loadPreviousChapter.takeIf { state.viewerChapters?.prevChapter != null },
-                        onNext = ::loadNextChapter.takeIf { state.viewerChapters?.nextChapter != null },
-                        modifier = Modifier.safeDrawingPadding().padding(8.dp),
-                    )
+                        ReaderChapterPill(
+                            label = "Ch.$number / $total",
+                            onPrevious = ::loadPreviousChapter.takeIf { state.viewerChapters?.prevChapter != null },
+                            onNext = ::loadNextChapter.takeIf { state.viewerChapters?.nextChapter != null },
+                            modifier = Modifier.safeDrawingPadding().padding(8.dp),
+                        )
                     }
                     AnimatedVisibility(railVisible, Modifier.align(Alignment.CenterEnd), fadeIn(), fadeOut()) {
-                    ReaderSideRail(
-                        autoScrolling = state.autoScroll,
-                        onHome = {
-                            startActivity(
-                                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
-                            )
-                            finish()
-                        },
-                        onReadingMode = viewModel::openReadingModeSelectDialog,
-                        onComments = ::openChapterInWebView.takeIf { viewModel.getSource() is HttpSource },
-                        onChapterList = viewModel::openChapterListDialog,
-                        onFullscreen = {
-                            touched++
-                            val on = !readerPreferences.fullscreen.get()
-                            readerPreferences.fullscreen.set(on)
-                            if (on) {
-                                windowInsetsController.hide(WindowInsetsCompat.Type.systemBars())
-                            } else {
-                                windowInsetsController.show(WindowInsetsCompat.Type.systemBars())
-                            }
-                        },
-                        onAutoScroll = {
-                            if (!state.autoScroll && !state.isAutoScrollEnabled) viewModel.setAutoScrollFrequency("3")
-                            viewModel.toggleAutoScroll(!state.autoScroll)
-                        },
-                        onSettings = viewModel::openSettingsDialog,
-                        onHelp = { help = true },
-                        modifier = Modifier.padding(end = 8.dp),
-                    )
+                        ReaderSideRail(
+                            autoScrolling = state.autoScroll,
+                            onHome = {
+                                startActivity(
+                                    Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                                )
+                                finish()
+                            },
+                            onReadingMode = viewModel::openReadingModeSelectDialog,
+                            onComments = ::openChapterInWebView.takeIf { viewModel.getSource() is HttpSource },
+                            onChapterList = viewModel::openChapterListDialog,
+                            onFullscreen = {
+                                touched++
+                                val on = !readerPreferences.fullscreen.get()
+                                readerPreferences.fullscreen.set(on)
+                                if (on) {
+                                    windowInsetsController.hide(WindowInsetsCompat.Type.systemBars())
+                                } else {
+                                    windowInsetsController.show(WindowInsetsCompat.Type.systemBars())
+                                }
+                            },
+                            onAutoScroll = {
+                                if (!state.autoScroll && !state.isAutoScrollEnabled) viewModel.setAutoScrollFrequency("3")
+                                viewModel.toggleAutoScroll(!state.autoScroll)
+                            },
+                            onSettings = viewModel::openSettingsDialog,
+                            onHelp = { help = true },
+                            modifier = Modifier.padding(end = 8.dp),
+                        )
                     }
                     if (help) {
                         AlertDialog(
