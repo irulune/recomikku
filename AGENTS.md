@@ -1,16 +1,16 @@
-# Komikku – AI Agent Guide
+# Recomikku – AI Agent Guide
 
-Komikku is an Android manga reader (min SDK 26, target SDK 36, JVM target 17 / Kotlin) forked from **Mihon** + **TachiyomiSY**. `applicationId`: `app.komikku` (debug: `app.komikku.dev`).
+Recomikku (`irulune/recomikku`) is an unofficial Android manga reader fork of **Komikku** (itself forked from **Mihon** + **TachiyomiSY**) with built-in **Recom** recommendations, cloud sync, native Profile, and a cinematic UI. `applicationId`: `app.recomikku` (debug: `app.recomikku.dev`, preview/beta: `app.recomikku.beta`).
 
-Features: configurable reader, downloads/offline reading, trackers (MyAnimeList, AniList, Kitsu, MangaUpdates, Bangumi, Kavita, Komga, MangaDex, Shikimori, Suwayomi), recommendations, metadata editing, library categories/tags/filters, multi-source browsing and feed tabs.
+Features: everything in Komikku (configurable reader, downloads/offline reading, trackers, recommendations, metadata editing, library categories/tags/filters, multi-source browsing) plus Recomikku's `For you` / `Explore` discovery, guided onboarding with a Sources step, Sources & extensions in Settings, native Profile, launch library/history Supabase sync, revamped reader overlay, responsive `MangaHero` & `RecomRating`, and a floating tablet capsule navigation dock.
 
-### Upstreams
+### Upstreams & Fork Layer
 
-| Upstream | Code marker | Strings |
-|----------|-------------|---------|
+| Upstream / Layer | Code marker | Strings |
+|------------------|-------------|---------|
 | Mihon | none (base code) | `MR` (`i18n/`) |
 | TachiyomiSY | `// SY -->` … `// SY <--` (legacy `// EXH` blocks also come from SY) | `SYMR` (`i18n-sy/`) |
-| **Komikku** (this repo) | `// KMK -->` … `// KMK <--` | `KMR` (`i18n-kmk/`) |
+| **Komikku & Recomikku** (this repo) | `// KMK -->` … `// KMK <--` | `KMR` (`i18n-kmk/`) |
 
 ---
 
@@ -164,6 +164,33 @@ Reference: `domain/src/main/java/tachiyomi/domain/category/interactor/HideCatego
 
 ---
 
+## Recomikku architecture & fork additions
+
+All Recomikku-specific screens, Recom/Supabase integration, and shared UI live primarily under `app/src/main/java/eu/kanade/tachiyomi/ui/foryou/`:
+
+| File | Responsibility |
+|------|------------------|
+| `ForYouTab.kt` | Default home tab: rotating billboard, numbered shelf, recommendations, top-bar scrim with tablet hero clearance (`top = 84.dp`). Routes `/profile` to `RecomProfileScreen()`. |
+| `ExploreTab.kt` | Search & discovery tab (Browse/Sources moved to `SettingsScreen.Destination.Browse`). |
+| `RecomDiscoverScreen.kt` / `RecomDiscoverScreenModel.kt` | Swipe/card discovery flow with shimmer loading and AniList metadata. |
+| `RecomSearchScreen.kt` | In-app search backed by AniList GraphQL (`https://graphql.anilist.co`). |
+| `RecomMetadata.kt` | AniList GraphQL metadata/banner/cover fetcher. |
+| `RecomUi.kt` | Shared motion/UI primitives (`rememberMotionEnabled`, `Modifier.pressable`, `rememberShimmerBrush`, `ShimmerBox`, `PosterGridSkeleton`, `RecomEmptyState`). Avoid duplicating these helpers in sibling files. |
+| `RecomAccount.kt` | `RecomAuth` (Supabase auth + `hasSession()` CookieManager check + `profile()`), `LoginScreen`, `CloudLibraryScreen`, `ProfileData`. |
+| `RecomSync.kt` | `RecomSync.launchSync()` (runs once per launch from `MainActivity.onCreate` and `ForYouTab`), pushes all library titles including unstarted favorites (`allowEmpty = true`) plus all non-incognito reading history (`GetHistory` + `GetManga`), persists `recom_last_sync_at`, and exposes `forceSyncAll()`. |
+| `RecomImport.kt` | Imports exact-match titles from Recom cloud library into local sources (`recom_imported_titles`). |
+| `RecomRating.kt` | Responsive `1–10` rating bar using `FlowRow` so narrow panes wrap instead of clipping. |
+| `RecomProfileScreen.kt` | Native Compose Profile screen replacing the `/profile` WebView: real Supabase stats, manual full sync button, taste chips, recently read rail, and shortcuts. |
+
+Other key Recomikku customizations:
+- **Home navigation (`HomeScreen.kt`)**: Tabs `[ForYouTab, LibraryTab, ExploreTab, MoreTab]`. On tablets, a floating `84.dp` rounded capsule dock (`DockRailItem`) replaces the flat `NavigationRail`, with haptics, animated pill selection, emblem badge, and a bottom Profile shortcut.
+- **Responsive manga header (`MangaHero.kt`)**: Uses `BoxWithConstraints` (`maxWidth >= 560.dp`) instead of screen-wide `isTabletUi()` so narrow tablet two-pane columns and phones stack cleanly with no title/cover overlap.
+- **Onboarding & Settings**: `SourcesStep` (in `OnboardingScreen.kt`) lets new users add sources/extensions during setup; `SettingsBrowseScreen` hosts **Sources & extensions**.
+- **Reader overlay**: Revamped `ReaderSideRail`, `ReaderChapterPill`, `ReaderPageIndicator`, `ReaderAppBars` (`2.dp` progress bar), `ReaderBottomBar`, `ChapterNavigator`, and 4s auto-hide reset on tap.
+- **No-secrets rule**: Never hardcode Supabase service-role keys, signing keystores, or user tokens. Keep `PRIVACY.md`, `LEGAL.md`, `TERMS.md`, `DMCA.md`, `SECURITY.md`, and `THIRD_PARTY_NOTICES.md` in sync whenever endpoints, synced fields, permissions, or third-party integrations change.
+
+---
+
 ## Build & CI
 
 Build types (`applicationIdSuffix`): `debug` (`.dev`), `release`, `releaseTest` (`.rt`), `foss` (`.foss`), `preview` (`.beta`, CI default), `benchmark` (`.benchmark`).
@@ -174,8 +201,8 @@ Gradle `-P` flags (`gradle/build-logic/src/main/kotlin/mihon/gradle/BuildConfig.
 
 | Flag | Effect |
 |------|--------|
-| `include-telemetry` | Firebase Analytics + Crashlytics |
-| `enable-updater` | In-app update checker |
+| `include-telemetry` | Firebase Analytics + Crashlytics (**off** in official `recomikku.yml` builds) |
+| `enable-updater` | In-app update checker (**on** in `recomikku.yml` builds) |
 | `disable-code-shrink` | Skip R8 minification |
 | `include-dependency-info` | Dependency metadata in APK |
 
@@ -185,7 +212,7 @@ Gradle `-P` flags (`gradle/build-logic/src/main/kotlin/mihon/gradle/BuildConfig.
 ./gradlew :app:compileDebugKotlin          # compile-only check
 ./gradlew assembleDebug                    # debug APK
 ./gradlew assemblePreview                  # preview (beta) APK, CI equivalent
-./gradlew assemblePreview -Pinclude-telemetry -Penable-updater  # full CI build
+./gradlew assemblePreview -Penable-updater # Recomikku CI build
 ./gradlew assembleRelease                  # release APK
 ./gradlew testDebugUnitTest                # CI unit tests
 ./gradlew test                             # all unit tests
@@ -194,11 +221,8 @@ Gradle `-P` flags (`gradle/build-logic/src/main/kotlin/mihon/gradle/BuildConfig.
 ```
 
 **Workflows** (`.github/workflows/`):
-- `build_pull_request.yml` – PR validation: dependency review → wrapper validation → `spotlessCheck` → `assemblePreview` → `testDebugUnitTest` → APK signing (authorized forks)
-- `build_push.yml` – push to `master`: full build + signing
-- `build_release.yml` – release builds from `v*` tags
-- `build_preview.yml` – manual preview builder
-- `build_benchmark.yml` – manual benchmark builder
+- `recomikku.yml` – **Primary Recomikku CI/CD**: builds `assemblePreview -Penable-updater` on PRs and pushes to `master`, reuses verified PR artifacts on merge, generates dynamic changelogs, and publishes GitHub Releases on `master`. Do **not** skip this check.
+- `build_pull_request.yml` / `build_push.yml` / `build_release.yml` / `build_preview.yml` / `build_benchmark.yml` – inherited upstream Komikku workflows.
 
 ---
 
@@ -213,12 +237,13 @@ Gradle `-P` flags (`gradle/build-logic/src/main/kotlin/mihon/gradle/BuildConfig.
 ## Key files
 
 - `App.kt` – Injekt bootstrap, logging setup, Coil initialization
-- `MainActivity.kt` – Voyager navigation host
+- `MainActivity.kt` – Voyager navigation host + `RecomSync.launchSync()` trigger on launch
 - `app/src/main/java/eu/kanade/tachiyomi/di/AppModule.kt` – core DI
 - `app/src/main/java/eu/kanade/domain/DomainModule.kt` – domain interactors
 - `gradle/build-logic/src/main/kotlin/mihon/gradle/BuildConfig.kt` – flags; `gradle/mihon.versions.toml` – SDK, NDK and Java versions
 - `app/build.gradle.kts`, `settings.gradle.kts`
 - `CONTRIBUTING.md` – prerequisites and contribution process
+- `PRIVACY.md`, `LEGAL.md`, `TERMS.md`, `DMCA.md`, `SECURITY.md`, `THIRD_PARTY_NOTICES.md` – privacy, legal, DMCA, security, and attribution docs
 
 ---
 
