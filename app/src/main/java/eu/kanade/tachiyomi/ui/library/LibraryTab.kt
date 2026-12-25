@@ -34,6 +34,7 @@ import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.library.DeleteLibraryMangaDialog
 import eu.kanade.presentation.library.LibrarySettingsDialog
 import eu.kanade.presentation.library.ResetInfoMangaDialog
+import eu.kanade.presentation.library.components.ContinueReadingCard
 import eu.kanade.presentation.library.components.LibraryContent
 import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.library.components.SyncFavoritesConfirmDialog
@@ -345,6 +346,21 @@ data object LibraryTab : Tab {
                         getDisplayMode = { screenModel.getDisplayMode() },
                         getColumnsForOrientation = { screenModel.getColumnsForOrientation(it) },
                         getItemsForCategory = { state.getItemsForCategory(it) },
+                        // KMK -->
+                        header = state.resume?.takeIf { state.searchQuery == null }?.let { resume ->
+                            {
+                                ContinueReadingCard(
+                                    resume = resume,
+                                    enabled = !state.selectionMode,
+                                    onClick = {
+                                        context.startActivity(
+                                            ReaderActivity.newIntent(context, resume.chapter.mangaId, resume.chapter.id),
+                                        )
+                                    },
+                                )
+                            }
+                        },
+                        // KMK <--
                     )
                 }
             }

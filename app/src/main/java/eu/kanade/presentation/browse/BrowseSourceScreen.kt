@@ -215,7 +215,7 @@ internal fun MissingSourceScreen(
     navigateUp: () -> Unit,
 ) {
     Scaffold(
-            tabletMaxWidth = Dp.Unspecified,
+        tabletMaxWidth = Dp.Unspecified,
         topBar = { scrollBehavior ->
             AppBar(
                 title = source.name,

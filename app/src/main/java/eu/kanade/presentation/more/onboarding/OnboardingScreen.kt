@@ -90,8 +90,12 @@ private val questions = listOf(
         "Art you like looking at",
         "Optional.",
         listOf(
-            "Clean and detailed", "Soft and delicate", "Dark and gritty",
-            "Bold action lines", "Full-color webtoon", "Retro",
+            "Clean and detailed",
+            "Soft and delicate",
+            "Dark and gritty",
+            "Bold action lines",
+            "Full-color webtoon",
+            "Retro",
         ),
     ),
     Triple(
@@ -294,7 +298,15 @@ fun OnboardingScreen(
                     }
                 },
             ) {
-                Text(if (step == 0) "Log in or sign up" else if (step == 6) "Finish" else "Next")
+                Text(
+                    if (step == 0) {
+                        "Log in or sign up"
+                    } else if (step == 6) {
+                        "Finish"
+                    } else {
+                        "Next"
+                    },
+                )
             }
             if (step == 0) {
                 TextButton(onClick = { step = 5 }, modifier = Modifier.fillMaxWidth()) { Text("Skip for now") }

@@ -21,12 +21,18 @@ internal fun LibraryCompactGrid(
     onClickContinueReading: ((LibraryManga) -> Unit)?,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
+    // KMK -->
+    header: (@Composable () -> Unit)? = null,
+    // KMK <--
 ) {
     LazyLibraryGrid(
         modifier = Modifier.fillMaxSize(),
         columns = columns,
         contentPadding = contentPadding,
     ) {
+        // KMK -->
+        headerItem(header)
+        // KMK <--
         globalSearchItem(searchQuery, onGlobalSearchClicked)
 
         items(

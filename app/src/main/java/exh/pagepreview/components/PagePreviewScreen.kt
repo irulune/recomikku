@@ -35,7 +35,6 @@ import eu.kanade.presentation.components.AroundLayout
 import eu.kanade.presentation.manga.components.PagePreview
 import exh.pagepreview.PagePreviewState
 import exh.util.floor
-import kotlin.math.roundToInt
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
@@ -47,6 +46,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.plus
+import kotlin.math.roundToInt
 
 @Composable
 fun PagePreviewScreen(
@@ -59,7 +59,7 @@ fun PagePreviewScreen(
     navigateUp: () -> Unit,
 ) {
     Scaffold(
-            tabletMaxWidth = Dp.Unspecified,
+        tabletMaxWidth = Dp.Unspecified,
         topBar = { scrollBehavior ->
             PagePreviewTopAppBar(
                 navigateUp = navigateUp,
