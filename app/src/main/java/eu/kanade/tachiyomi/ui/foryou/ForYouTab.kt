@@ -444,34 +444,6 @@ data object ForYouTab : Tab {
 }
 
 @Composable
-private fun rememberMotion(): Boolean {
-    val context = LocalContext.current
-    return remember {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-    }
-}
-
-/** Springs down while held and ticks on tap. */
-@Composable
-private fun Modifier.pressable(onClick: () -> Unit): Modifier {
-    val view = LocalView.current
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        if (pressed) 0.95f else 1f,
-        spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
-        label = "press",
-    )
-    return graphicsLayer {
-        scaleX = scale
-        scaleY = scale
-    }.clickable(interactionSource = source, indication = null) {
-        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-        onClick()
-    }
-}
-
-@Composable
 private fun Cover(pick: Pick, modifier: Modifier) {
     AsyncImage(
         model = pick.cover,
@@ -490,7 +462,7 @@ private fun Billboard(
     onFindSources: (Pick) -> Unit,
 ) {
     val pager = rememberPagerState { picks.size }
-    val motion = rememberMotion()
+    val motion = rememberMotionEnabled()
     val tablet = isTabletUi()
     val progress = remember { Animatable(0f) }
 
