@@ -13,6 +13,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen
+import eu.kanade.presentation.more.settings.screen.SettingsBrowseScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.SettingsMainScreen
 import eu.kanade.presentation.more.settings.screen.SettingsMangadexScreen
@@ -41,6 +42,7 @@ class SettingsScreen(
                     Destination.Tracking.id -> SettingsTrackingScreen
                     // KMK -->
                     Destination.Mangadex.id -> SettingsMangadexScreen
+                    Destination.Browse.id -> SettingsBrowseScreen
                     // KMK <--
                     else -> SettingsMainScreen
                 },
@@ -65,6 +67,7 @@ class SettingsScreen(
                     Destination.Tracking.id -> SettingsTrackingScreen
                     // KMK -->
                     Destination.Mangadex.id -> SettingsMangadexScreen
+                    Destination.Browse.id -> SettingsBrowseScreen
                     // KMK <--
                     else -> SettingsAppearanceScreen
                 },
@@ -93,6 +96,7 @@ class SettingsScreen(
         // KMK -->
         // Komikku destinations start at 100 to stay clear of ids upstream adds.
         data object Mangadex : Destination(100)
+        data object Browse : Destination(101)
         // KMK <--
     }
 }

@@ -1,7 +1,8 @@
 package eu.kanade.tachiyomi.ui.foryou
 
 import android.webkit.CookieManager
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,11 +11,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -274,6 +282,7 @@ class LoginScreen(private val startOnSignUp: Boolean = false) : Screen {
         var username by remember { mutableStateOf("") }
         var email by remember { mutableStateOf("") }
         var password by remember { mutableStateOf("") }
+        var showPassword by remember { mutableStateOf(false) }
         var message by remember { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
 
@@ -282,73 +291,149 @@ class LoginScreen(private val startOnSignUp: Boolean = false) : Screen {
             RecomSync.dirty = true
         }
 
+        fun submit() {
+            if (busy || email.isBlank() || password.isEmpty()) return
+            busy = true
+            message = ""
+            scope.launch {
+                runCatching {
+                    if (create) {
+                        RecomAuth.signUp(username, email.trim(), password)
+                    } else {
+                        RecomAuth.signIn(email.trim(), password)
+                        true
+                    }
+                }.onSuccess { signedIn ->
+                    if (signedIn) {
+                        changed()
+                        navigator.pop()
+                    } else {
+                        message = "Check your email to confirm your account."
+                    }
+                }.onFailure { message = it.message ?: "Couldn’t sign in" }
+                busy = false
+            }
+        }
+
         Scaffold(
-            tabletMaxWidth = 480.dp,
+            tabletMaxWidth = 520.dp,
             topBar = {
                 AppBar(title = if (create) "Create account" else "Sign in", navigateUp = { navigator.pop() })
             },
         ) { padding ->
-            Column(Modifier.padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val field = Modifier.fillMaxWidth()
-                if (create) {
-                    OutlinedTextField(username, { username = it.lowercase() }, field, label = { Text("Username") })
-                }
-                OutlinedTextField(email, { email = it }, field, label = { Text("Email") }, singleLine = true)
-                OutlinedTextField(
-                    password,
-                    { password = it },
-                    field,
-                    label = { Text("Password") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                )
-                if (message.isNotEmpty()) Text(message)
-                Button(
-                    enabled = !busy && email.isNotBlank() && password.isNotEmpty(),
-                    modifier = field,
-                    onClick = {
-                        busy = true
-                        scope.launch {
-                            runCatching {
-                                if (create) {
-                                    RecomAuth.signUp(username, email.trim(), password)
-                                } else {
-                                    RecomAuth.signIn(email.trim(), password)
-                                    true
-                                }
-                            }.onSuccess { signedIn ->
-                                if (signedIn) {
-                                    changed()
-                                    navigator.pop()
-                                } else {
-                                    message = "Check your email to confirm your account."
-                                }
-                            }.onFailure { message = it.message ?: "Couldn’t sign in" }
-                            busy = false
-                        }
-                    },
+            androidx.compose.material3.Surface(
+                modifier = Modifier
+                    .padding(padding)
+                    .padding(20.dp)
+                    .fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant,
+                ),
+            ) {
+                Column(
+                    Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(
-                        if (busy) {
-                            "Please wait…"
-                        } else if (create) {
-                            "Create account"
-                        } else {
-                            "Sign in"
-                        },
+                    val field = Modifier.fillMaxWidth()
+                    if (create) {
+                        OutlinedTextField(
+                            value = username,
+                            onValueChange = { username = it.lowercase() },
+                            modifier = field,
+                            label = { Text("Username") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                imeAction = androidx.compose.ui.text.input.ImeAction.Next,
+                            ),
+                        )
+                    }
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        modifier = field,
+                        label = { Text("Email") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Email,
+                            imeAction = androidx.compose.ui.text.input.ImeAction.Next,
+                        ),
                     )
-                }
-                OutlinedButton(
-                    modifier = field,
-                    onClick = {
-                        changed()
-                        navigator.replace(WebViewScreen(url = "$SITE/auth/anilist", initialTitle = "AniList"))
-                    },
-                ) {
-                    Text("Sign in with AniList")
-                }
-                TextButton(onClick = { create = !create }) {
-                    Text(if (create) "I already have an account" else "Create an account")
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        modifier = field,
+                        label = { Text("Password") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        visualTransformation = if (showPassword) {
+                            androidx.compose.ui.text.input.VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        trailingIcon = {
+                            TextButton(onClick = { showPassword = !showPassword }) {
+                                Text(if (showPassword) "Hide" else "Show")
+                            }
+                        },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
+                            imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+                        ),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { submit() }),
+                    )
+                    if (message.isNotEmpty()) {
+                        Text(
+                            message,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Button(
+                        enabled = !busy && email.isNotBlank() && password.isNotEmpty(),
+                        modifier = field,
+                        shape = RoundedCornerShape(14.dp),
+                        onClick = ::submit,
+                    ) {
+                        if (busy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.padding(end = 8.dp).size(18.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        }
+                        Text(
+                            if (busy) {
+                                "Please wait…"
+                            } else if (create) {
+                                "Create account"
+                            } else {
+                                "Sign in"
+                            },
+                        )
+                    }
+                    OutlinedButton(
+                        modifier = field,
+                        shape = RoundedCornerShape(14.dp),
+                        onClick = {
+                            changed()
+                            navigator.replace(WebViewScreen(url = "$SITE/auth/anilist", initialTitle = "AniList"))
+                        },
+                    ) {
+                        Text("Sign in with AniList")
+                    }
+                    TextButton(
+                        onClick = {
+                            create = !create
+                            message = ""
+                        },
+                        modifier = field,
+                    ) {
+                        Text(if (create) "I already have an account" else "Create an account")
+                    }
                 }
             }
         }
@@ -360,20 +445,27 @@ class CloudLibraryScreen : Screen {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
+        val tablet = isTabletUi()
         var titles by remember { mutableStateOf<List<CloudTitle>?>(null) }
         var message by remember { mutableStateOf<String?>(null) }
         var signedOut by remember { mutableStateOf(false) }
         var filter by remember { mutableStateOf<String?>(null) }
+        var query by remember { mutableStateOf("") }
         var syncing by remember { mutableStateOf(false) }
+        var refreshing by remember { mutableStateOf(false) }
         var synced by remember { mutableStateOf<String?>(null) }
+        var reloadTick by remember { mutableStateOf(0) }
 
-        LaunchedEffect(Unit) {
+        LaunchedEffect(reloadTick) {
+            if (reloadTick > 0) refreshing = true
+            message = null
             runCatching { RecomAuth.library() }
                 .onSuccess {
                     titles = it
                     signedOut = it == null
                 }
-                .onFailure { message = "Couldn’t load your library. Go back and try again." }
+                .onFailure { message = "Couldn’t load your library. Check your connection and try again." }
+            refreshing = false
         }
 
         Scaffold(
@@ -412,63 +504,170 @@ class CloudLibraryScreen : Screen {
                 )
             },
         ) { padding ->
-            Column(Modifier.padding(padding)) {
-                synced?.let { Text(it, Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
-                val list = titles
-                when {
-                    signedOut -> Button(onClick = { navigator.replace(LoginScreen()) }, Modifier.padding(20.dp)) {
-                        Text("Sign in")
-                    }
-                    message != null -> Text(message.orEmpty(), Modifier.padding(20.dp))
-                    list == null -> CircularProgressIndicator(Modifier.padding(32.dp))
-                    else -> {
-                        Row(
-                            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            tachiyomi.presentation.core.components.material.PullRefresh(
+                refreshing = refreshing,
+                enabled = !refreshing && !signedOut,
+                onRefresh = { reloadTick++ },
+                indicatorPadding = padding,
+            ) {
+                Column(Modifier.padding(padding)) {
+                    synced?.let {
+                        androidx.compose.material3.Surface(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant,
+                            ),
                         ) {
-                            listOf(
-                                null to "All",
-                                "reading" to "Reading",
-                                "completed" to "Completed",
-                                "plan_to_read" to "Plan to read",
-                                "on_hold" to "On hold",
-                                "dropped" to "Dropped",
-                            ).forEach { (value, label) ->
-                                FilterChip(filter == value, { filter = value }, { Text(label) })
-                            }
+                            Text(
+                                it,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            )
                         }
-                        val shown = list.filter { filter == null || it.status == filter }
-                        if (shown.isEmpty()) Text("Nothing here yet.", Modifier.padding(20.dp))
-                        LazyVerticalGrid(
-                            GridCells.Adaptive(if (isTabletUi()) 150.dp else 104.dp),
-                            contentPadding = PaddingValues(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            items(shown) { item ->
-                                Column(
-                                    Modifier.clickable {
-                                        scope.launch {
-                                            val local = Injekt.get<GetLibraryManga>().await()
-                                                .firstOrNull { it.manga.title.equals(item.title, ignoreCase = true) }
-                                            navigator.push(
-                                                if (local != null) {
-                                                    MangaScreen(local.manga.id)
-                                                } else {
-                                                    GlobalSearchScreen(item.title, offerExtensions = true)
-                                                },
+                    }
+                    val list = titles
+                    when {
+                        signedOut -> RecomEmptyState(
+                            icon = androidx.compose.material.icons.Icons.Outlined.AccountCircle,
+                            title = "Sign in to Recom",
+                            subtitle = tachiyomi.presentation.core.i18n.stringResource(
+                                tachiyomi.i18n.kmk.KMR.strings.recom_cloud_sign_in_desc,
+                            ),
+                            actionLabel = "Sign in",
+                            onAction = { navigator.replace(LoginScreen()) },
+                            modifier = Modifier.padding(20.dp),
+                        )
+                        message != null -> RecomEmptyState(
+                            icon = androidx.compose.material.icons.Icons.Outlined.WifiOff,
+                            title = message.orEmpty(),
+                            actionLabel = "Try again",
+                            onAction = { reloadTick++ },
+                            modifier = Modifier.padding(20.dp),
+                        )
+                        list == null -> PosterGridSkeleton(
+                            columns = if (tablet) 5 else 3,
+                            rows = 4,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                        else -> {
+                            OutlinedTextField(
+                                value = query,
+                                onValueChange = { query = it.take(80) },
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                                placeholder = {
+                                    Text(
+                                        tachiyomi.presentation.core.i18n.stringResource(
+                                            tachiyomi.i18n.kmk.KMR.strings.recom_cloud_search_hint,
+                                        ),
+                                    )
+                                },
+                                leadingIcon = {
+                                    androidx.compose.material3.Icon(
+                                        androidx.compose.material.icons.Icons.Outlined.Search,
+                                        contentDescription = null,
+                                    )
+                                },
+                                trailingIcon = {
+                                    if (query.isNotEmpty()) {
+                                        androidx.compose.material3.IconButton(onClick = { query = "" }) {
+                                            androidx.compose.material3.Icon(
+                                                androidx.compose.material.icons.Icons.Outlined.Close,
+                                                contentDescription = null,
                                             )
                                         }
-                                    },
-                                ) {
-                                    AsyncImage(
-                                        model = item.cover,
-                                        contentDescription = item.title,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)
-                                            .clip(RoundedCornerShape(14.dp)),
+                                    }
+                                },
+                                singleLine = true,
+                                shape = androidx.compose.foundation.shape.CircleShape,
+                            )
+                            val counts = remember(list) { list.groupingBy { it.status }.eachCount() }
+                            Row(
+                                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                listOf(
+                                    null to "All (${list.size})",
+                                    "reading" to "Reading (${counts["reading"] ?: 0})",
+                                    "completed" to "Completed (${counts["completed"] ?: 0})",
+                                    "plan_to_read" to "Plan (${counts["plan_to_read"] ?: 0})",
+                                    "on_hold" to "On hold (${counts["on_hold"] ?: 0})",
+                                    "dropped" to "Dropped (${counts["dropped"] ?: 0})",
+                                ).forEach { (value, label) ->
+                                    FilterChip(
+                                        selected = filter == value,
+                                        onClick = { filter = value },
+                                        label = { Text(label) },
+                                        shape = androidx.compose.foundation.shape.CircleShape,
                                     )
-                                    Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            val shown = remember(list, filter, query) {
+                                val needle = query.trim()
+                                list.filter {
+                                    (filter == null || it.status == filter) &&
+                                        (needle.isEmpty() || it.title.contains(needle, ignoreCase = true))
+                                }
+                            }
+                            if (shown.isEmpty()) {
+                                RecomEmptyState(
+                                    icon = androidx.compose.material.icons.Icons.Outlined.SearchOff,
+                                    title = tachiyomi.presentation.core.i18n.stringResource(
+                                        tachiyomi.i18n.kmk.KMR.strings.recom_cloud_empty,
+                                    ),
+                                    modifier = Modifier.padding(16.dp),
+                                )
+                            } else {
+                                LazyVerticalGrid(
+                                    GridCells.Adaptive(if (tablet) 142.dp else 104.dp),
+                                    contentPadding = PaddingValues(16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    items(shown) { item ->
+                                        Column(
+                                            Modifier.pressable {
+                                                scope.launch {
+                                                    val local = Injekt.get<GetLibraryManga>().await()
+                                                        .firstOrNull { it.manga.title.equals(item.title, ignoreCase = true) }
+                                                    navigator.push(
+                                                        if (local != null) {
+                                                            MangaScreen(local.manga.id)
+                                                        } else {
+                                                            GlobalSearchScreen(item.title, offerExtensions = true)
+                                                        },
+                                                    )
+                                                }
+                                            },
+                                        ) {
+                                            AsyncImage(
+                                                model = item.cover,
+                                                contentDescription = item.title,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .aspectRatio(2f / 3f)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(
+                                                        androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant,
+                                                    )
+                                                    .border(
+                                                        1.dp,
+                                                        androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant,
+                                                        RoundedCornerShape(14.dp),
+                                                    ),
+                                            )
+                                            Text(
+                                                item.title,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                                modifier = Modifier.padding(top = 6.dp),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

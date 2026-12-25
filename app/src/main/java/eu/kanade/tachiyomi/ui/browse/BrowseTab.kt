@@ -69,6 +69,14 @@ data object BrowseTab : Tab {
 
     @Composable
     override fun Content() {
+        BrowseContent(navigateUp = null, initialToExtensions = false)
+    }
+
+    @Composable
+    internal fun BrowseContent(
+        navigateUp: (() -> Unit)?,
+        initialToExtensions: Boolean,
+    ) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         // SY -->
@@ -122,7 +130,13 @@ data object BrowseTab : Tab {
         }
         // SY <--
 
-        val state = rememberPagerState { tabs.size }
+        // KMK -->
+        val extensionPageIndex = when {
+            hideFeedTab -> 1
+            else -> 2
+        }
+        val state = rememberPagerState(initialPage = if (initialToExtensions) extensionPageIndex else 0) { tabs.size }
+        // KMK <--
 
         TabbedScreen(
             titleRes = MR.strings.browse,
@@ -133,11 +147,12 @@ data object BrowseTab : Tab {
             // KMK -->
             feedScreenModel = feedScreenModel,
             bulkFavoriteScreenModel = bulkFavoriteScreenModel,
+            navigateUp = navigateUp,
             // KMK <--
         )
         LaunchedEffect(Unit) {
             switchToExtensionTabChannel.receiveAsFlow()
-                .collectLatest { state.scrollToPage(/* SY --> */2/* SY <-- */) }
+                .collectLatest { state.scrollToPage(/* SY --> */extensionPageIndex/* SY <-- */) }
         }
 
         LaunchedEffect(Unit) {
@@ -151,3 +166,17 @@ data object BrowseTab : Tab {
         }
     }
 }
+
+// KMK -->
+/** Pushed screen for Sources, Feed, Extensions, and Migrate after moving Browse out of the bottom bar. */
+class BrowsePage(private val toExtensions: Boolean = false) : eu.kanade.presentation.util.Screen() {
+    @Composable
+    override fun Content() {
+        val navigator = cafe.adriel.voyager.navigator.LocalNavigator.current
+        BrowseTab.BrowseContent(
+            navigateUp = navigator?.let { { it.pop() } },
+            initialToExtensions = toExtensions,
+        )
+    }
+}
+// KMK <--

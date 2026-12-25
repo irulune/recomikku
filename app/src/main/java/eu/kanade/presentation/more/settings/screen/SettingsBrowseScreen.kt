@@ -15,6 +15,8 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionStoresScreen
+import eu.kanade.tachiyomi.extension.ExtensionManager
+import eu.kanade.tachiyomi.ui.browse.BrowsePage
 import eu.kanade.tachiyomi.ui.category.sources.SourceCategoryScreen
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
 import kotlinx.collections.immutable.persistentListOf
@@ -44,8 +46,11 @@ object SettingsBrowseScreen : SearchableSettings {
 
         val sourcePreferences = remember { Injekt.get<SourcePreferences>() }
         val getExtensionStoreCountAsFlow = remember { Injekt.get<GetExtensionStoreCountAsFlow>() }
+        val extensionManager = remember { Injekt.get<ExtensionManager>() }
 
         val reposCount by getExtensionStoreCountAsFlow().collectAsState(0)
+        val installedExtensions by extensionManager.installedExtensionsFlow.collectAsState()
+        val extUpdatesCount by sourcePreferences.extensionUpdatesCount.collectAsState()
 
         // SY -->
         val scope = rememberCoroutineScope()
@@ -56,6 +61,46 @@ object SettingsBrowseScreen : SearchableSettings {
         val relatedMangasInOverflow by uiPreferences.expandRelatedMangas.collectAsState()
         // KMK <--
         return listOf(
+            // KMK -->
+            Preference.PreferenceGroup(
+                title = stringResource(KMR.strings.recom_sources_and_extensions),
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(KMR.strings.recom_onboarding_open_sources),
+                        subtitle = stringResource(KMR.strings.recom_sources_summary),
+                        onClick = { navigator.push(BrowsePage(toExtensions = false)) },
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(MR.strings.label_extensions),
+                        subtitle = buildString {
+                            append(
+                                stringResource(
+                                    KMR.strings.recom_onboarding_sources_count,
+                                    installedExtensions.size,
+                                    reposCount,
+                                ),
+                            )
+                            if (extUpdatesCount > 0) {
+                                append(" · ")
+                                append(
+                                    pluralStringResource(
+                                        MR.plurals.update_check_notification_ext_updates,
+                                        extUpdatesCount,
+                                        extUpdatesCount,
+                                    ),
+                                )
+                            }
+                        },
+                        onClick = { navigator.push(BrowsePage(toExtensions = true)) },
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(MR.strings.extensionStores),
+                        subtitle = pluralStringResource(MR.plurals.num_repos, reposCount.toInt(), reposCount),
+                        onClick = { navigator.push(ExtensionStoresScreen()) },
+                    ),
+                ),
+            ),
+            // KMK <--
             // SY -->
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.label_sources),
