@@ -75,7 +75,10 @@ class ReleaseServiceImpl(
 
     private fun getDownloadLink(release: GithubRelease, isFoss: Boolean): String? {
         val map = release.assets.associate { asset ->
-            BUILD_TYPES.find { "-$it" in asset.name } to asset.downloadLink
+            // KMK -->
+            // Recomikku names its arm64 file "-arm64.apk"
+            BUILD_TYPES.find { "-$it" in asset.name.replace("-arm64.apk", "-arm64-v8a.apk") } to asset.downloadLink
+            // KMK <--
         }
 
         return if (!isFoss) {

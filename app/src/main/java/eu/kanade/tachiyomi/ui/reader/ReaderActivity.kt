@@ -26,6 +26,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -39,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -345,40 +349,53 @@ class ReaderActivity : BaseActivity() {
                     val total = remember(state.currentChapter) { runCatching { viewModel.getChapters().size }.getOrDefault(0) }
                     val number = state.currentChapter?.chapter?.chapter_number?.takeIf { it >= 0 }
                         ?.toString()?.removeSuffix(".0") ?: "?"
-                    ReaderChapterPill(
-                        label = "Ch.$number / $total",
-                        onPrevious = ::loadPreviousChapter.takeIf { state.viewerChapters?.prevChapter != null },
-                        onNext = ::loadNextChapter.takeIf { state.viewerChapters?.nextChapter != null },
-                        modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp),
-                    )
-                    ReaderSideRail(
-                        autoScrolling = state.autoScroll,
-                        onHome = {
-                            startActivity(
-                                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
-                            )
-                            finish()
-                        },
-                        onReadingMode = viewModel::openReadingModeSelectDialog,
-                        onComments = ::openChapterInWebView.takeIf { viewModel.getSource() is HttpSource },
-                        onChapterList = viewModel::openChapterListDialog,
-                        onFullscreen = {
-                            val on = !readerPreferences.fullscreen.get()
-                            readerPreferences.fullscreen.set(on)
-                            if (on) {
-                                windowInsetsController.hide(WindowInsetsCompat.Type.systemBars())
-                            } else {
-                                windowInsetsController.show(WindowInsetsCompat.Type.systemBars())
-                            }
-                        },
-                        onAutoScroll = {
-                            if (!state.autoScroll && !state.isAutoScrollEnabled) viewModel.setAutoScrollFrequency("3")
-                            viewModel.toggleAutoScroll(!state.autoScroll)
-                        },
-                        onSettings = viewModel::openSettingsDialog,
-                        onHelp = { help = true },
-                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
-                    )
+                    // Hides itself after a few idle seconds; opening and closing the menu brings it back
+                    var railVisible by remember { mutableStateOf(true) }
+                    var touched by remember { mutableStateOf(0) }
+                    LaunchedEffect(state.currentChapter, state.autoScroll, touched) {
+                        railVisible = true
+                        delay(3.seconds)
+                        railVisible = false
+                    }
+                    AnimatedVisibility(railVisible, Modifier.align(Alignment.TopEnd), fadeIn(), fadeOut()) {
+                        ReaderChapterPill(
+                            label = "Ch.$number / $total",
+                            onPrevious = ::loadPreviousChapter.takeIf { state.viewerChapters?.prevChapter != null },
+                            onNext = ::loadNextChapter.takeIf { state.viewerChapters?.nextChapter != null },
+                            modifier = Modifier.safeDrawingPadding().padding(8.dp),
+                        )
+                    }
+                    AnimatedVisibility(railVisible, Modifier.align(Alignment.CenterEnd), fadeIn(), fadeOut()) {
+                        ReaderSideRail(
+                            autoScrolling = state.autoScroll,
+                            onHome = {
+                                startActivity(
+                                    Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                                )
+                                finish()
+                            },
+                            onReadingMode = viewModel::openReadingModeSelectDialog,
+                            onComments = ::openChapterInWebView.takeIf { viewModel.getSource() is HttpSource },
+                            onChapterList = viewModel::openChapterListDialog,
+                            onFullscreen = {
+                                touched++
+                                val on = !readerPreferences.fullscreen.get()
+                                readerPreferences.fullscreen.set(on)
+                                if (on) {
+                                    windowInsetsController.hide(WindowInsetsCompat.Type.systemBars())
+                                } else {
+                                    windowInsetsController.show(WindowInsetsCompat.Type.systemBars())
+                                }
+                            },
+                            onAutoScroll = {
+                                if (!state.autoScroll && !state.isAutoScrollEnabled) viewModel.setAutoScrollFrequency("3")
+                                viewModel.toggleAutoScroll(!state.autoScroll)
+                            },
+                            onSettings = viewModel::openSettingsDialog,
+                            onHelp = { help = true },
+                            modifier = Modifier.padding(end = 8.dp),
+                        )
+                    }
                     if (help) {
                         AlertDialog(
                             onDismissRequest = { help = false },
