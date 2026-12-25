@@ -208,61 +208,68 @@ class RecomSearchScreen : Screen {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        val scope = rememberCoroutineScope()
-        var text by rememberSaveable { mutableStateOf("") }
-        var genre by rememberSaveable { mutableStateOf<String?>(null) }
-        var origin by rememberSaveable { mutableStateOf<String?>(null) }
-        var status by rememberSaveable { mutableStateOf<String?>(null) }
-        var sort by rememberSaveable { mutableStateOf<String?>("TRENDING_DESC") }
-        var page by remember { mutableIntStateOf(1) }
-        var results by remember { mutableStateOf(emptyList<Found>()) }
-        var more by remember { mutableStateOf(false) }
-        var loading by remember { mutableStateOf(true) }
-        var failed by remember { mutableStateOf(false) }
-        // KMK -->
-        var covers by remember { mutableStateOf(cachedCovers) }
-        val gridState = rememberLazyGridState()
-        val browsing = text.isBlank() && genre == null && origin == null && status == null &&
-            (sort == null || sort == "TRENDING_DESC")
-        val columns = if (isTabletUi()) 4 else 2
+        RecomSearchContent(navigateUp = { navigator.pop() })
+    }
+}
 
-        LaunchedEffect(Unit) {
-            if (covers.isEmpty()) {
-                // The cards still work without art, so a failure is silent
-                runCatching { genreCovers() }.onSuccess {
-                    cachedCovers = it
-                    covers = it
-                }
+@Composable
+internal fun RecomSearchContent(navigateUp: (() -> Unit)?) {
+    val navigator = LocalNavigator.currentOrThrow
+    val scope = rememberCoroutineScope()
+    var text by rememberSaveable { mutableStateOf("") }
+    var genre by rememberSaveable { mutableStateOf<String?>(null) }
+    var origin by rememberSaveable { mutableStateOf<String?>(null) }
+    var status by rememberSaveable { mutableStateOf<String?>(null) }
+    var sort by rememberSaveable { mutableStateOf<String?>("TRENDING_DESC") }
+    var page by remember { mutableIntStateOf(1) }
+    var results by remember { mutableStateOf(emptyList<Found>()) }
+    var more by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    // KMK -->
+    var covers by remember { mutableStateOf(cachedCovers) }
+    val gridState = rememberLazyGridState()
+    val browsing = text.isBlank() && genre == null && origin == null && status == null &&
+        (sort == null || sort == "TRENDING_DESC")
+    val columns = if (isTabletUi()) 4 else 2
+
+    LaunchedEffect(Unit) {
+        if (covers.isEmpty()) {
+            // The cards still work without art, so a failure is silent
+            runCatching { genreCovers() }.onSuccess {
+                cachedCovers = it
+                covers = it
             }
         }
+    }
 
-        fun showGenre(next: String?) {
-            genre = next
-            page = 1
-            results = emptyList()
-            loading = true
-            scope.launch { gridState.scrollToItem(0) }
-        }
+    fun showGenre(next: String?) {
+        genre = next
+        page = 1
+        results = emptyList()
+        loading = true
+        scope.launch { gridState.scrollToItem(0) }
+    }
 
-        BackHandler(enabled = genre != null) { showGenre(null) }
-        // KMK <--
+    BackHandler(enabled = genre != null) { showGenre(null) }
+    // KMK <--
 
-        LaunchedEffect(text, genre, origin, status, sort, page) {
-            loading = true
-            failed = false
-            delay(350)
-            runCatching { search(text, genre, origin, status, sort ?: "TRENDING_DESC", page) }
-                .onSuccess { (items, next) ->
-                    results = if (page == 1) items else (results + items).distinctBy(Found::id)
-                    more = next
-                }
-                .onFailure { failed = true }
-            loading = false
-        }
+    LaunchedEffect(text, genre, origin, status, sort, page) {
+        loading = true
+        failed = false
+        delay(350)
+        runCatching { search(text, genre, origin, status, sort ?: "TRENDING_DESC", page) }
+            .onSuccess { (items, next) ->
+                results = if (page == 1) items else (results + items).distinctBy(Found::id)
+                more = next
+            }
+            .onFailure { failed = true }
+        loading = false
+    }
 
-        Scaffold(
-            topBar = { AppBar(title = "Explore", navigateUp = { navigator.pop() }) },
-        ) { padding ->
+    Scaffold(
+        topBar = { AppBar(title = stringResource(KMR.strings.recom_explore), navigateUp = navigateUp) },
+    ) { padding ->
             LazyVerticalGrid(
                 GridCells.Adaptive(104.dp),
                 state = gridState,
@@ -381,7 +388,6 @@ class RecomSearchScreen : Screen {
                 }
             }
         }
-    }
 }
 
 @Composable

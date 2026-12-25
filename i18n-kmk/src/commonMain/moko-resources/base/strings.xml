@@ -284,4 +284,26 @@
     <string name="recom_trending">Trending now</string>
     <string name="recom_results">Results</string>
     <string name="recom_all_genres">All genres</string>
+    <string name="recom_explore">Explore</string>
+    <string name="recom_top_ten">Top 10 for you today</string>
+    <string name="recom_more_like_this">More like this</string>
+    <string name="recom_open_in_library">Open in library</string>
+    <string name="recom_save_for_later">Save</string>
+    <string name="recom_saved">Saved</string>
+    <string name="recom_sources_and_extensions">Sources &amp; extensions</string>
+    <string name="recom_sources_summary">Browse installed sources, extensions and updates</string>
+    <string name="recom_sources_moved_hint">Manage sources and extensions anytime in Settings → Browse.</string>
+    <string name="recom_onboarding_sources_title">Add your sources</string>
+    <string name="recom_onboarding_sources_desc">Recomikku ships with no content. Add an extension store or browse extensions to start reading titles from your favorite sources.</string>
+    <string name="recom_onboarding_open_stores">Extension stores</string>
+    <string name="recom_onboarding_open_extensions">Browse extensions</string>
+    <string name="recom_onboarding_open_sources">Open sources</string>
+    <string name="recom_onboarding_sources_count">%1$d installed · %2$d stores</string>
+    <string name="recom_swipe_hint">Drag right to like · left to pass · up to save</string>
+    <string name="recom_origin_all">All</string>
+    <string name="recom_origin_manga">Manga</string>
+    <string name="recom_origin_manhwa">Manhwa</string>
+    <string name="recom_origin_manhua">Manhua</string>
+    <string name="recom_chapters_count">%1$d chapters</string>
+    <string name="recom_ch_progress">Ch. %1$s / %2$d</string>
 </resources>

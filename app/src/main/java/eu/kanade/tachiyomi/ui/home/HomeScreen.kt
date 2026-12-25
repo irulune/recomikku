@@ -6,16 +6,20 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.Image
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -34,6 +38,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,8 +58,10 @@ import eu.kanade.presentation.components.HistoryPage
 import eu.kanade.presentation.components.UpdatesPage
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
-import eu.kanade.tachiyomi.ui.browse.BrowseTab
+import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.ui.browse.BrowsePage
 import eu.kanade.tachiyomi.ui.download.DownloadQueueScreen
+import eu.kanade.tachiyomi.ui.foryou.ExploreTab
 import eu.kanade.tachiyomi.ui.foryou.ForYouTab
 import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.library.LibraryTab
@@ -94,7 +102,7 @@ object HomeScreen : Screen() {
     private val TABS = listOf(
         ForYouTab,
         LibraryTab,
-        BrowseTab,
+        ExploreTab,
         MoreTab,
     )
 
@@ -120,6 +128,16 @@ object HomeScreen : Screen() {
                     startBar = {
                         if (isTabletUi()) {
                             NavigationRail {
+                                // KMK -->
+                                Image(
+                                    painter = painterResource(R.drawable.ic_launcher_foreground),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .padding(top = 8.dp, bottom = 12.dp)
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(12.dp)),
+                                )
+                                // KMK <--
                                 TABS
                                     // SY -->
                                     .fastFilter { it.isEnabled() }
@@ -127,6 +145,7 @@ object HomeScreen : Screen() {
                                     .fastForEach {
                                         NavigationRailItem(it/* SY --> */, alwaysShowLabel/* SY <-- */)
                                     }
+                                Spacer(Modifier.height(8.dp))
                             }
                         }
                     },
@@ -141,7 +160,10 @@ object HomeScreen : Screen() {
                                 exit = shrinkVertically(),
                             ) {
                                 // KMK -->
-                                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    tonalElevation = 6.dp,
+                                ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -202,10 +224,10 @@ object HomeScreen : Screen() {
                             Tab.Updates -> LibraryTab.also { navigator.push(UpdatesPage()) }
                             Tab.History -> LibraryTab.also { navigator.push(HistoryPage()) }
                             is Tab.Browse -> {
-                                if (it.toExtensions) {
-                                    BrowseTab.showExtension()
-                                }
-                                BrowseTab
+                                // KMK -->
+                                navigator.push(BrowsePage(toExtensions = it.toExtensions))
+                                tabNavigator.current
+                                // KMK <--
                             }
                             is Tab.More -> MoreTab
                         }
@@ -240,7 +262,9 @@ object HomeScreen : Screen() {
             colors = NavigationBarItemDefaults.colors(
                 selectedIconColor = MaterialTheme.colorScheme.primary,
                 selectedTextColor = MaterialTheme.colorScheme.primary,
-                indicatorColor = MaterialTheme.colorScheme.background,
+                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
             ),
             selected = selected,
             onClick = {
@@ -315,7 +339,7 @@ object HomeScreen : Screen() {
                             }
                         }
                     }
-                    BrowseTab::class.isInstance(tab) -> {
+                    MoreTab::class.isInstance(tab) -> {
                         val count by produceState(initialValue = 0) {
                             Injekt.get<SourcePreferences>().extensionUpdatesCount.changes()
                                 .collectLatest { value = it }

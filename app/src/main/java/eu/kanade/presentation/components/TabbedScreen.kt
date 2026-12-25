@@ -43,6 +43,7 @@ fun TabbedScreen(
     // KMK -->
     feedScreenModel: FeedScreenModel,
     bulkFavoriteScreenModel: BulkFavoriteScreenModel,
+    navigateUp: (() -> Unit)? = null,
     // KMK <--
 ) {
     val scope = rememberCoroutineScope()
@@ -83,6 +84,7 @@ fun TabbedScreen(
                 // KMK <--
                 SearchToolbar(
                     titleContent = { AppTitle() },
+                    navigateUp = navigateUp,
                     searchEnabled = searchEnabled,
                     searchQuery = if (searchEnabled) searchQuery else null,
                     onChangeSearchQuery = onChangeSearchQuery,

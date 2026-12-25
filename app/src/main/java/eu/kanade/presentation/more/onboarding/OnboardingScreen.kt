@@ -124,7 +124,7 @@ private fun Modifier.rise(index: Int): Modifier {
     }
 }
 
-/** Step 0 signs in, 1 to 4 ask about taste, 5 and 6 set up storage and permissions. */
+/** Step 0 signs in, 1 to 4 ask about taste, 5 to 7 set up storage, permissions, and sources/extensions. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun OnboardingScreen(
@@ -140,6 +140,9 @@ fun OnboardingScreen(
     var picks by remember { mutableStateOf(List(questions.size) { emptySet<String>() }) }
     val storage = remember { StorageStep() }
     val permissions = remember { PermissionStep() }
+    // KMK -->
+    val sources = remember { SourcesStep() }
+    // KMK <--
 
     LaunchedEffect(Unit) { runCatching { covers = RecomAuth.popularCovers() } }
     // Runs again when the sign-in screen closes.
@@ -246,7 +249,10 @@ fun OnboardingScreen(
                             }
                         }
                         5 -> storage.Content()
-                        else -> permissions.Content()
+                        6 -> permissions.Content()
+                        // KMK -->
+                        else -> sources.Content()
+                        // KMK <--
                     }
                 }
             }
@@ -256,7 +262,7 @@ fun OnboardingScreen(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                 ) {
-                    repeat(6) { index ->
+                    repeat(7) { index ->
                         val current = index == step - 1
                         val width by animateDpAsState(
                             if (current) 22.dp else 8.dp,
@@ -278,6 +284,7 @@ fun OnboardingScreen(
                     1 -> picks[0].size >= 3
                     5 -> storage.isComplete
                     6 -> permissions.isComplete
+                    7 -> sources.isComplete
                     else -> true
                 },
                 onClick = {
@@ -293,7 +300,7 @@ fun OnboardingScreen(
                                 busy = false
                             }
                         }
-                        6 -> onComplete()
+                        7 -> onComplete()
                         else -> step++
                     }
                 },
@@ -301,7 +308,7 @@ fun OnboardingScreen(
                 Text(
                     if (step == 0) {
                         "Log in or sign up"
-                    } else if (step == 6) {
+                    } else if (step == 7) {
                         "Finish"
                     } else {
                         "Next"
