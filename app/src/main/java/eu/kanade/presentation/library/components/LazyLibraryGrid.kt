@@ -1,7 +1,9 @@
 package eu.kanade.presentation.library.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -27,6 +29,16 @@ internal fun LazyLibraryGrid(
         content = content,
     )
 }
+
+// KMK -->
+internal fun LazyGridScope.headerItem(header: (@Composable () -> Unit)?) {
+    if (header != null) {
+        item(key = "library_header", span = { GridItemSpan(maxLineSpan) }) {
+            Box(Modifier.padding(4.dp)) { header() }
+        }
+    }
+}
+// KMK <--
 
 internal fun LazyGridScope.globalSearchItem(
     searchQuery: String?,

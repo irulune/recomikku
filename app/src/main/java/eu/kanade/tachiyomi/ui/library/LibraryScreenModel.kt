@@ -101,7 +101,9 @@ import tachiyomi.domain.chapter.interactor.GetBookmarkedChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetMergedChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.history.interactor.GetNextChapters
+import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryGroup
 import tachiyomi.domain.library.model.LibraryManga
@@ -137,6 +139,9 @@ class LibraryScreenModel(
     private val getCategories: GetCategories = Injekt.get(),
     private val getTracksPerManga: GetTracksPerManga = Injekt.get(),
     private val getNextChapters: GetNextChapters = Injekt.get(),
+    // KMK -->
+    private val getHistory: GetHistory = Injekt.get(),
+    // KMK <--
     private val getChaptersByMangaId: GetChaptersByMangaId = Injekt.get(),
     private val getBookmarkedChaptersByMangaId: GetBookmarkedChaptersByMangaId = Injekt.get(),
     private val setReadStatus: SetReadStatus = Injekt.get(),
@@ -178,6 +183,25 @@ class LibraryScreenModel(
         mutableState.update { state ->
             state.copy(activeCategoryIndex = libraryPreferences.lastUsedCategory.get())
         }
+        // KMK -->
+        screenModelScope.launchIO {
+            getHistory.subscribe(
+                query = "",
+                unfinishedManga = true,
+                unfinishedChapter = null,
+                nonLibraryEntries = false,
+            )
+                .map { history ->
+                    history.take(RESUME_CANDIDATES).firstNotNullOfOrNull { entry ->
+                        getNextChapters.await(entry.mangaId, entry.chapterId, onlyUnread = false)
+                            .firstOrNull()
+                            ?.let { ResumeReading(entry, it) }
+                    }
+                }
+                .distinctUntilChanged()
+                .collectLatest { resume -> mutableState.update { it.copy(resume = resume) } }
+        }
+        // KMK <--
         screenModelScope.launchIO {
             combine(
                 combine(
@@ -1742,6 +1766,9 @@ class LibraryScreenModel(
 
     @Immutable
     data class State(
+        // KMK -->
+        val resume: ResumeReading? = null,
+        // KMK <--
         val isInitialized: Boolean = false,
         val isLoading: Boolean = true,
         val searchQuery: String? = null,
@@ -1878,3 +1905,10 @@ class LibraryScreenModel(
     }
     // KMK <--
 }
+
+// KMK -->
+private const val RESUME_CANDIDATES = 5
+
+/** The last title read from the library, and the chapter to open for it. */
+data class ResumeReading(val history: HistoryWithRelations, val chapter: Chapter)
+// KMK <--

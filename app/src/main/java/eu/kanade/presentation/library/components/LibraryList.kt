@@ -1,8 +1,10 @@
 package eu.kanade.presentation.library.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -23,11 +25,22 @@ internal fun LibraryList(
     onClickContinueReading: ((LibraryManga) -> Unit)?,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
+    // KMK -->
+    header: (@Composable () -> Unit)? = null,
+    // KMK <--
 ) {
     FastScrollLazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding + PaddingValues(vertical = 8.dp),
     ) {
+        // KMK -->
+        if (header != null) {
+            item(key = "library_header") {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { header() }
+            }
+        }
+        // KMK <--
+
         item {
             if (!searchQuery.isNullOrEmpty()) {
                 GlobalSearchItem(

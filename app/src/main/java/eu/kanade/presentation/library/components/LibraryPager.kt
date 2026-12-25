@@ -42,6 +42,9 @@ fun LibraryPager(
     onClickManga: (Category, LibraryManga) -> Unit,
     onLongClickManga: (Category, LibraryManga) -> Unit,
     onClickContinueReading: ((LibraryManga) -> Unit)?,
+    // KMK -->
+    header: (@Composable () -> Unit)? = null,
+    // KMK <--
 ) {
     HorizontalPager(
         modifier = Modifier.fillMaxSize(),
@@ -61,6 +64,9 @@ fun LibraryPager(
                 hasActiveFilters = hasActiveFilters,
                 contentPadding = contentPadding,
                 onGlobalSearchClicked = onGlobalSearchClicked,
+                // KMK -->
+                header = header,
+                // KMK <--
             )
             return@HorizontalPager
         }
@@ -89,6 +95,9 @@ fun LibraryPager(
                     onClickContinueReading = onClickContinueReading,
                     searchQuery = searchQuery,
                     onGlobalSearchClicked = onGlobalSearchClicked,
+                    // KMK -->
+                    header = header,
+                    // KMK <--
                 )
             }
             LibraryDisplayMode.CompactGrid, LibraryDisplayMode.CoverOnlyGrid -> {
@@ -103,6 +112,9 @@ fun LibraryPager(
                     onClickContinueReading = onClickContinueReading,
                     searchQuery = searchQuery,
                     onGlobalSearchClicked = onGlobalSearchClicked,
+                    // KMK -->
+                    header = header,
+                    // KMK <--
                 )
             }
             LibraryDisplayMode.ComfortableGrid -> {
@@ -116,6 +128,9 @@ fun LibraryPager(
                     onClickContinueReading = onClickContinueReading,
                     searchQuery = searchQuery,
                     onGlobalSearchClicked = onGlobalSearchClicked,
+                    // KMK -->
+                    header = header,
+                    // KMK <--
                 )
             }
             // KMK -->
@@ -131,6 +146,9 @@ fun LibraryPager(
                     searchQuery = searchQuery,
                     onGlobalSearchClicked = onGlobalSearchClicked,
                     usePanoramaCover = true,
+                    // KMK -->
+                    header = header,
+                    // KMK <--
                 )
             }
             // KMK <--
@@ -144,6 +162,9 @@ private fun LibraryPagerEmptyScreen(
     hasActiveFilters: Boolean,
     contentPadding: PaddingValues,
     onGlobalSearchClicked: () -> Unit,
+    // KMK -->
+    header: (@Composable () -> Unit)?,
+    // KMK <--
 ) {
     val msg = when {
         !searchQuery.isNullOrEmpty() -> MR.strings.no_results_found
@@ -157,6 +178,9 @@ private fun LibraryPagerEmptyScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
+        // KMK -->
+        header?.invoke()
+        // KMK <--
         if (!searchQuery.isNullOrEmpty()) {
             GlobalSearchItem(
                 modifier = Modifier
