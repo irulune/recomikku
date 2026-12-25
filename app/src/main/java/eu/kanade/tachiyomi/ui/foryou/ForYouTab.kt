@@ -233,13 +233,16 @@ data object ForYouTab : Tab {
 
         // Releases the splash screen now that this is the first tab.
         LaunchedEffect(Unit) { (context as? MainActivity)?.ready = true }
-        LaunchedEffect(Unit) { RecomImport.start() }
+        LaunchedEffect(Unit) {
+            RecomSync.launchSync()
+            RecomImport.start()
+        }
 
         LaunchedEffect(attempt) {
             if (attempt == 0 && cached != null && !RecomSync.dirty) return@LaunchedEffect
             failed = false
             loading = true
-            RecomSync.pushLibrary()
+            RecomSync.pushLibrary(includeAll = true)
             RecomSync.dirty = false
             runCatching { loadPicks() }
                 .onSuccess {
@@ -259,10 +262,10 @@ data object ForYouTab : Tab {
         val openRecom = { path: String ->
             cached = null
             RecomSync.forgetSent()
-            if (path == "/login" || path == "/signup") {
-                navigator.push(LoginScreen(path == "/signup"))
-            } else {
-                navigator.push(WebViewScreen(url = RECOM_URL + path, initialTitle = "Recom"))
+            when (path) {
+                "/login", "/signup" -> navigator.push(LoginScreen(path == "/signup"))
+                "/profile" -> navigator.push(RecomProfileScreen())
+                else -> navigator.push(WebViewScreen(url = RECOM_URL + path, initialTitle = "Recom"))
             }
         }
 
@@ -309,7 +312,13 @@ data object ForYouTab : Tab {
                     modifier = if (solid) {
                         Modifier
                     } else {
-                        Modifier.background(Brush.verticalGradient(listOf(background.copy(alpha = 0.88f), Color.Transparent)))
+                        Modifier.background(
+                            Brush.verticalGradient(
+                                0f to background.copy(alpha = 0.92f),
+                                0.65f to background.copy(alpha = 0.55f),
+                                1f to Color.Transparent,
+                            ),
+                        )
                     },
                     backgroundColor = if (solid) background else Color.Transparent,
                     actions = {
@@ -536,8 +545,8 @@ private fun Billboard(
                         pick,
                         Modifier
                             .align(Alignment.CenterEnd)
-                            .padding(end = 48.dp, top = 28.dp)
-                            .fillMaxHeight(0.76f)
+                            .padding(end = 40.dp, top = 84.dp, bottom = 24.dp)
+                            .fillMaxHeight()
                             .aspectRatio(2f / 3f, matchHeightConstraintsFirst = true)
                             .clip(RoundedCornerShape(20.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp)),

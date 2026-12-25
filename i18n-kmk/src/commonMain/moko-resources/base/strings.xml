@@ -330,4 +330,22 @@
     <string name="recom_onboarding_permissions_title">Recommended permissions</string>
     <string name="recom_onboarding_permissions_subtitle">Grant what you need now, or change these anytime in Settings.</string>
     <string name="recom_onboarding_granted">Granted</string>
+    <string name="recom_profile_title">Profile</string>
+    <string name="recom_profile_sign_out">Sign out</string>
+    <string name="recom_profile_sync_now">Sync library &amp; history</string>
+    <string name="recom_profile_syncing">Syncing…</string>
+    <string name="recom_profile_last_sync">Last synced: %1$s</string>
+    <string name="recom_profile_never_synced">Not synced on this device yet</string>
+    <string name="recom_profile_synced_ok">Synced %1$d titles to cloud · %2$d imported from cloud</string>
+    <string name="recom_profile_sync_failed">Sync failed. Check your connection and try again.</string>
+    <string name="recom_profile_stat_local">In app</string>
+    <string name="recom_profile_stat_cloud">In cloud</string>
+    <string name="recom_profile_stat_chapters">Chapters read</string>
+    <string name="recom_profile_stat_history">History</string>
+    <string name="recom_profile_your_taste">Your taste profile</string>
+    <string name="recom_profile_no_taste">Finish taste setup to tune your picks.</string>
+    <string name="recom_profile_recent">Recently read</string>
+    <string name="recom_profile_open_web">Open on web</string>
+    <string name="recom_profile_signed_out_desc">Sign in to back up your library and reading history to Recom cloud.</string>
+    <string name="recom_profile_edit_taste">Edit taste</string>
 </resources>

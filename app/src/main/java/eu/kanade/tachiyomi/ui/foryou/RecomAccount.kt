@@ -256,6 +256,9 @@ object RecomAuth {
         }
     }
 
+    /** True if a Recom auth cookie is present in WebView CookieManager (even before OkHttp syncs). */
+    fun hasSession(): Boolean = read() != null
+
     /** Null when signed out. */
     suspend fun library(): List<CloudTitle>? = withIOContext {
         val token = token() ?: return@withIOContext null
@@ -269,9 +272,59 @@ object RecomAuth {
             )
         }
     }
+
+    /** Loads real profile details, tastes, and cloud library counts from Supabase. Null when signed out. */
+    suspend fun profile(): ProfileData? = withIOContext {
+        val token = token() ?: return@withIOContext null
+        val user = Json.parseToJsonElement(call("/auth/v1/user", token = token)).jsonObject
+        val email = user["email"]?.jsonPrimitive?.content?.takeIf { it != "null" }.orEmpty()
+        val username = user["user_metadata"]?.jsonObject?.get("username")?.jsonPrimitive?.content
+            ?.takeIf { it != "null" && it.isNotBlank() }
+            ?: email.substringBefore('@').ifBlank { "Reader" }
+
+        fun listCol(path: String, col: String): List<String> = runCatching {
+            Json.parseToJsonElement(call(path, token = token)).jsonArray
+                .mapNotNull { it.jsonObject[col]?.jsonPrimitive?.content?.takeIf { v -> v != "null" && v.isNotBlank() } }
+        }.getOrDefault(emptyList())
+
+        val genres = listCol("/rest/v1/user_genres?select=genre", "genre")
+        val styles = listCol("/rest/v1/user_art_preferences?select=style", "style")
+        val tropes = listCol("/rest/v1/user_tropes?select=trope", "trope")
+        val origins = runCatching {
+            val prefs = Json.parseToJsonElement(call("/rest/v1/user_preferences?select=reading", token = token))
+                .jsonArray.firstOrNull()?.jsonObject?.get("reading")?.jsonObject
+            prefs?.get("origins")?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+        }.getOrDefault(emptyList())
+        val cloudCounts = runCatching {
+            val rows = Json.parseToJsonElement(call("/rest/v1/user_library?select=status&limit=2000", token = token)).jsonArray
+            rows.map { it.jsonObject.getValue("status").jsonPrimitive.content }.groupingBy { it }.eachCount()
+        }.getOrDefault(emptyMap())
+
+        ProfileData(
+            username = username,
+            email = email,
+            genres = genres,
+            styles = styles,
+            tropes = tropes,
+            origins = origins,
+            cloudCounts = cloudCounts,
+        )
+    }
 }
 
 data class CloudTitle(val title: String, val cover: String, val status: String)
+
+data class ProfileData(
+    val username: String,
+    val email: String,
+    val genres: List<String>,
+    val styles: List<String>,
+    val tropes: List<String>,
+    val origins: List<String>,
+    val cloudCounts: Map<String, Int>,
+) {
+    val totalCloud: Int get() = cloudCounts.values.sum()
+}
 
 class LoginScreen(private val startOnSignUp: Boolean = false) : Screen {
     @Composable

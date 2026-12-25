@@ -2,6 +2,11 @@ package eu.kanade.tachiyomi.ui.foryou
 
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.model.SManga
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -16,9 +21,12 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
+import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.manga.interactor.GetLibraryManga
+import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.track.interactor.GetTracks
 import uy.kohesive.injekt.Injekt
@@ -27,6 +35,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 private const val SITE = "https://getrecom.vercel.app"
 private const val ANILIST = 2L
+private const val LAST_SYNC_PREF = "recom_last_sync_at"
 
 private data class Progress(
     val anilistId: Long?,
@@ -38,40 +47,88 @@ private data class Progress(
 
 private data class ChapterState(val number: Double, val finished: Boolean, val page: Long)
 
-/** Sends reading progress to the signed-in Recom account. Does nothing when signed out. */
+/** Sends library & reading history progress to the signed-in Recom account. Does nothing when signed out. */
 object RecomSync {
     /** Set when Recom has new progress, so the For you tab reloads its picks. */
     var dirty = false
 
     private val mutex = Mutex()
     private val sent: MutableSet<Progress> = ConcurrentHashMap.newKeySet()
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var launched = false
 
     /** Call when the account may change, so the next push sends everything again. */
     fun forgetSent() = sent.clear()
 
+    fun lastSyncAt(): Long = Injekt.get<PreferenceStore>().getLong(LAST_SYNC_PREF, 0L).get()
+
+    private fun markSynced() {
+        Injekt.get<PreferenceStore>().getLong(LAST_SYNC_PREF, 0L).set(System.currentTimeMillis())
+    }
+
     private fun signedIn(): Boolean {
         // KMK -->
         moveRecomSession()
+        if (RecomAuth.hasSession()) return true
         // KMK <--
         return Injekt.get<NetworkHelper>().cookieJar
             .get(SITE.toHttpUrl())
             .any { it.name.startsWith("sb-") && "auth-token" in it.name }
     }
 
-    /** [justRead] covers the chapter that may not be saved to the database yet. */
-    suspend fun push(manga: Manga, justRead: Double? = null) = withIOContext {
-        runCatching {
-            if (signedIn()) send(listOfNotNull(progress(manga, justRead)))
+    /** Runs once per app launch: pushes full library + reading history, and imports any cloud titles. */
+    fun launchSync() {
+        if (launched) return
+        launched = true
+        appScope.launch {
+            if (!signedIn()) {
+                launched = false
+                return@launch
+            }
+            runCatching { pushLibrary(includeAll = true) }
+            runCatching { RecomImport.start() }
         }
     }
 
-    suspend fun pushLibrary() = withIOContext {
+    /** [justRead] covers the chapter that may not be saved to the database yet. */
+    suspend fun push(manga: Manga, justRead: Double? = null) = withIOContext {
         runCatching {
-            if (signedIn()) {
-                val library = Injekt.get<GetLibraryManga>().await()
-                send(library.mapNotNull { progress(it.manga, null) })
-            }
+            if (signedIn()) send(listOfNotNull(progress(manga, justRead, allowEmpty = false)))
         }
+    }
+
+    /**
+     * Pushes all library titles and reading history entries to Recom/Supabase.
+     * Returns the count of items pushed, or null if signed out.
+     */
+    suspend fun pushLibrary(includeAll: Boolean = true): Int? = withIOContext {
+        if (!signedIn()) return@withIOContext null
+        runCatching {
+            val library = Injekt.get<GetLibraryManga>().await().map { it.manga }
+            val historyRows = Injekt.get<GetHistory>().subscribe(
+                query = "",
+                unfinishedManga = null,
+                unfinishedChapter = null,
+                nonLibraryEntries = null,
+            ).firstOrNull().orEmpty()
+            val getManga = Injekt.get<GetManga>()
+            val historyMangas = historyRows
+                .map { it.mangaId }
+                .distinct()
+                .mapNotNull { id -> getManga.await(id) }
+
+            val allMangas = (library + historyMangas).distinctBy { it.id }
+            val items = allMangas.mapNotNull { progress(it, justRead = null, allowEmpty = includeAll) }
+            send(items)
+            if (items.isNotEmpty()) markSynced()
+            items.size
+        }.getOrNull()
+    }
+
+    /** Clears local dedupe cache and forces a full library + history upload immediately. */
+    suspend fun forceSyncAll(): Int? = withIOContext {
+        forgetSent()
+        pushLibrary(includeAll = true)
     }
 
     // KMK -->
@@ -120,7 +177,7 @@ object RecomSync {
     }
     // KMK <--
 
-    private suspend fun progress(manga: Manga, justRead: Double?): Progress? {
+    private suspend fun progress(manga: Manga, justRead: Double?, allowEmpty: Boolean): Progress? {
         val chapters = Injekt.get<GetChaptersByMangaId>().await(manga.id)
         val read = chapters.filter { it.read }.map { it.chapterNumber } + listOfNotNull(justRead)
         val states = chapters
@@ -131,7 +188,7 @@ object RecomSync {
                 val page = copies.maxOf { it.lastPageRead }
                 if (finished || page > 0) ChapterState(number, finished, if (finished) 0 else page + 1) else null
             }
-        if (read.isEmpty() && states.isEmpty()) return null
+        if (!allowEmpty && read.isEmpty() && states.isEmpty()) return null
         val latest = read.maxOrNull() ?: 0.0
         val last = chapters.maxOfOrNull { it.chapterNumber } ?: latest
         val finished = manga.status == SManga.COMPLETED.toLong() ||
@@ -139,11 +196,19 @@ object RecomSync {
         val anilistId = Injekt.get<GetTracks>().await()
             .firstOrNull { it.mangaId == manga.id && it.trackerId == ANILIST }
             ?.remoteId
-        return Progress(anilistId, manga.title, latest.toInt().coerceAtLeast(0), finished && read.isNotEmpty() && latest >= last, states)
+        return Progress(
+            anilistId,
+            manga.title,
+            latest.toInt().coerceAtLeast(0),
+            finished && read.isNotEmpty() && latest >= last,
+            states,
+        )
     }
 
     private suspend fun send(items: List<Progress>) = mutex.withLock {
-        items.filter { it !in sent }.chunked(20).forEach { batch ->
+        val pending = items.filter { it !in sent }
+        if (pending.isEmpty()) return@withLock
+        pending.chunked(20).forEach { batch ->
             val body = buildJsonObject {
                 putJsonArray("items") {
                     batch.forEach { item ->
@@ -176,5 +241,6 @@ object RecomSync {
                 dirty = true
             }
         }
+        markSynced()
     }
 }
