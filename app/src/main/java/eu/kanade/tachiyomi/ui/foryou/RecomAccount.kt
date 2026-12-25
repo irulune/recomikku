@@ -46,7 +46,6 @@ import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
-import java.util.Base64
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -70,6 +69,7 @@ import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.presentation.core.components.material.Scaffold
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.util.Base64
 
 private const val SITE = "https://recom-psi.vercel.app"
 private const val SUPABASE = "https://tctufwyzazypjzwwioip.supabase.co"
@@ -306,7 +306,15 @@ class LoginScreen(private val startOnSignUp: Boolean = false) : Screen {
                         }
                     },
                 ) {
-                    Text(if (busy) "Please wait…" else if (create) "Create account" else "Sign in")
+                    Text(
+                        if (busy) {
+                            "Please wait…"
+                        } else if (create) {
+                            "Create account"
+                        } else {
+                            "Sign in"
+                        },
+                    )
                 }
                 OutlinedButton(
                     modifier = field,

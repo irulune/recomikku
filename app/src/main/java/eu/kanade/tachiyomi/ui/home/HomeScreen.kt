@@ -116,7 +116,7 @@ object HomeScreen : Screen() {
             // Provide usable navigator to content screen
             CompositionLocalProvider(LocalNavigator provides navigator) {
                 Scaffold(
-            tabletMaxWidth = Dp.Unspecified,
+                    tabletMaxWidth = Dp.Unspecified,
                     startBar = {
                         if (isTabletUi()) {
                             NavigationRail {

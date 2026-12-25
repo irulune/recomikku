@@ -71,7 +71,7 @@ fun EhLoginWebViewScreen(
     }
 
     Scaffold(
-            tabletMaxWidth = Dp.Unspecified,
+        tabletMaxWidth = Dp.Unspecified,
         topBar = {
             Box {
                 AppBar(

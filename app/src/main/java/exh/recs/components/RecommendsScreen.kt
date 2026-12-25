@@ -32,7 +32,7 @@ fun RecommendsScreen(
     onLongClickItem: (Manga) -> Unit,
 ) {
     Scaffold(
-            tabletMaxWidth = Dp.Unspecified,
+        tabletMaxWidth = Dp.Unspecified,
         topBar = { scrollBehavior ->
             AppBar(
                 title = title,
