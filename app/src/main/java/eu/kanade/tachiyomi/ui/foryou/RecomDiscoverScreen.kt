@@ -77,22 +77,37 @@ class RecomDiscoverScreen(private val picks: ArrayList<Pick>) : Screen() {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val screenModel = rememberScreenModel { RecomDiscoverScreenModel() }
+        val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
         val tablet = isTabletUi()
         var index by rememberSaveable { mutableIntStateOf(0) }
+        var likedCount by rememberSaveable { mutableIntStateOf(0) }
+        var savedCount by rememberSaveable { mutableIntStateOf(0) }
+        var passedCount by rememberSaveable { mutableIntStateOf(0) }
+        var lastAction by rememberSaveable { mutableStateOf<String?>(null) }
         var x by remember { mutableFloatStateOf(0f) }
         var y by remember { mutableFloatStateOf(0f) }
         val top = picks.getOrNull(index)
         val next = picks.getOrNull(index + 1)
 
         var meta by remember(top?.id) { mutableStateOf(top?.let { RecomMetadata.peek(it.id) }) }
+        var metaLoading by remember(top?.id) { mutableStateOf(top != null && meta == null) }
         LaunchedEffect(top?.id) {
             if (top != null && meta == null) {
+                metaLoading = true
                 meta = RecomMetadata.get(top.id)
+                metaLoading = false
             }
         }
 
         fun act(action: String) {
             val pick = picks.getOrNull(index) ?: return
+            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+            when (action) {
+                "like" -> likedCount++
+                "save" -> savedCount++
+                "pass" -> passedCount++
+            }
+            lastAction = action
             index++
             x = 0f
             y = 0f
@@ -100,7 +115,16 @@ class RecomDiscoverScreen(private val picks: ArrayList<Pick>) : Screen() {
         }
 
         fun undo() {
-            if (screenModel.undo()) index--
+            if (screenModel.undo()) {
+                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                when (lastAction) {
+                    "like" -> if (likedCount > 0) likedCount--
+                    "save" -> if (savedCount > 0) savedCount--
+                    "pass" -> if (passedCount > 0) passedCount--
+                }
+                lastAction = null
+                index--
+            }
         }
 
         Scaffold(
@@ -118,7 +142,7 @@ class RecomDiscoverScreen(private val picks: ArrayList<Pick>) : Screen() {
                             ) {
                                 Text(
                                     text = "${index + 1} / ${picks.size}",
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                 )
@@ -129,11 +153,24 @@ class RecomDiscoverScreen(private val picks: ArrayList<Pick>) : Screen() {
             },
         ) { padding ->
             if (top == null) {
-                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    Text(
-                        stringResource(KMR.strings.recom_discover_done),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                Box(Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.Center) {
+                    RecomEmptyState(
+                        icon = Icons.Outlined.Favorite,
+                        title = stringResource(KMR.strings.recom_discover_done),
+                        subtitle = stringResource(
+                            KMR.strings.recom_discover_summary,
+                            likedCount,
+                            savedCount,
+                            passedCount,
+                        ),
+                        actionLabel = stringResource(KMR.strings.recom_restart_deck),
+                        onAction = {
+                            index = 0
+                            likedCount = 0
+                            savedCount = 0
+                            passedCount = 0
+                            lastAction = null
+                        },
                     )
                 }
                 return@Scaffold
@@ -397,14 +434,23 @@ class RecomDiscoverScreen(private val picks: ArrayList<Pick>) : Screen() {
                                 }
                             }
                             Text(top.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-                            meta?.synopsis?.let { desc ->
-                                Text(
-                                    desc,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
-                                    maxLines = 8,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                            if (metaLoading) {
+                                val brush = rememberShimmerBrush()
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ShimmerBox(Modifier.fillMaxWidth().height(14.dp), RoundedCornerShape(6.dp), brush)
+                                    ShimmerBox(Modifier.fillMaxWidth(0.92f).height(14.dp), RoundedCornerShape(6.dp), brush)
+                                    ShimmerBox(Modifier.fillMaxWidth(0.70f).height(14.dp), RoundedCornerShape(6.dp), brush)
+                                }
+                            } else {
+                                meta?.synopsis?.let { desc ->
+                                    Text(
+                                        desc,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                                        maxLines = 8,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                             if (meta?.genres?.isNotEmpty() == true) {
                                 FlowRow(

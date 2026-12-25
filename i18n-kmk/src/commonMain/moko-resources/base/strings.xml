@@ -306,4 +306,13 @@
     <string name="recom_origin_manhua">Manhua</string>
     <string name="recom_chapters_count">%1$d chapters</string>
     <string name="recom_ch_progress">Ch. %1$s / %2$d</string>
+    <string name="recom_clear_search">Clear search</string>
+    <string name="recom_load_more">Load more</string>
+    <string name="recom_restart_deck">Restart batch</string>
+    <string name="recom_discover_summary">%1$d liked · %2$d saved · %3$d passed</string>
+    <string name="recom_search_failed">Search failed. Check your connection and try again.</string>
+    <string name="recom_no_matches">No titles match those filters.</string>
+    <string name="recom_cloud_search_hint">Search your cloud library</string>
+    <string name="recom_cloud_empty">Nothing in this list yet.</string>
+    <string name="recom_cloud_sign_in_desc">Sign in to Recom to view, filter, and sync your cloud library.</string>
 </resources>

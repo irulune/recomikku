@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.ui.foryou
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -23,14 +23,26 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,8 +56,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
@@ -73,6 +86,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.i18n.kmk.KMR
+import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
@@ -174,28 +188,28 @@ private fun GenreCard(genre: String, cover: GenreCover?, onClick: () -> Unit, mo
     val background = MaterialTheme.colorScheme.background
     Box(
         modifier
-            .height(112.dp)
+            .height(104.dp)
             .clip(shape)
             .background(Color(cover?.color ?: DEFAULT_TINT).copy(alpha = 0.25f))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-            .clickable(role = Role.Button, onClick = onClick),
+            .pressable(onClick),
     ) {
         if (cover != null) {
             AsyncImage(
                 model = cover.cover,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                alpha = 0.35f,
+                alpha = 0.42f,
                 modifier = Modifier.matchParentSize(),
             )
         }
         Box(
             Modifier.matchParentSize()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, background.copy(alpha = 0.9f)))),
+                .background(Brush.verticalGradient(listOf(Color.Transparent, background.copy(alpha = 0.90f)))),
         )
         Text(
             genre,
-            Modifier.align(Alignment.BottomStart).padding(16.dp),
+            Modifier.align(Alignment.BottomStart).padding(14.dp),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.ExtraBold,
         )
@@ -203,7 +217,7 @@ private fun GenreCard(genre: String, cover: GenreCover?, onClick: () -> Unit, mo
 }
 // KMK <--
 
-/** The website's Explore search, built natively. */
+/** The website's Explore search, built natively with shimmer loading, auto-pagination, and tablet layout. */
 class RecomSearchScreen : Screen {
     @Composable
     override fun Content() {
@@ -216,12 +230,16 @@ class RecomSearchScreen : Screen {
 internal fun RecomSearchContent(navigateUp: (() -> Unit)?) {
     val navigator = LocalNavigator.currentOrThrow
     val scope = rememberCoroutineScope()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val tablet = isTabletUi()
+
     var text by rememberSaveable { mutableStateOf("") }
     var genre by rememberSaveable { mutableStateOf<String?>(null) }
     var origin by rememberSaveable { mutableStateOf<String?>(null) }
     var status by rememberSaveable { mutableStateOf<String?>(null) }
     var sort by rememberSaveable { mutableStateOf<String?>("TRENDING_DESC") }
     var page by remember { mutableIntStateOf(1) }
+    var retryTick by remember { mutableIntStateOf(0) }
     var results by remember { mutableStateOf(emptyList<Found>()) }
     var more by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
@@ -231,11 +249,11 @@ internal fun RecomSearchContent(navigateUp: (() -> Unit)?) {
     val gridState = rememberLazyGridState()
     val browsing = text.isBlank() && genre == null && origin == null && status == null &&
         (sort == null || sort == "TRENDING_DESC")
-    val columns = if (isTabletUi()) 4 else 2
+    val genreColumns = if (tablet) 4 else 2
+    val skeletonColumns = if (tablet) 5 else 3
 
     LaunchedEffect(Unit) {
         if (covers.isEmpty()) {
-            // The cards still work without art, so a failure is silent
             runCatching { genreCovers() }.onSuccess {
                 cachedCovers = it
                 covers = it
@@ -251,13 +269,21 @@ internal fun RecomSearchContent(navigateUp: (() -> Unit)?) {
         scope.launch { gridState.scrollToItem(0) }
     }
 
+    fun clearAll() {
+        text = ""
+        origin = null
+        status = null
+        sort = "TRENDING_DESC"
+        showGenre(null)
+    }
+
     BackHandler(enabled = genre != null) { showGenre(null) }
     // KMK <--
 
-    LaunchedEffect(text, genre, origin, status, sort, page) {
+    LaunchedEffect(text, genre, origin, status, sort, page, retryTick) {
         loading = true
         failed = false
-        delay(350)
+        if (page == 1 && retryTick == 0) delay(300)
         runCatching { search(text, genre, origin, status, sort ?: "TRENDING_DESC", page) }
             .onSuccess { (items, next) ->
                 results = if (page == 1) items else (results + items).distinctBy(Found::id)
@@ -267,138 +293,252 @@ internal fun RecomSearchContent(navigateUp: (() -> Unit)?) {
         loading = false
     }
 
+    // Infinite scroll auto-pagination when user nears the bottom of the grid
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val lastVisible = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            val total = gridState.layoutInfo.totalItemsCount
+            total > 0 && lastVisible >= total - 6 && more && !loading && !failed
+        }
+    }
+    LaunchedEffect(shouldLoadMore) {
+        if (shouldLoadMore) page++
+    }
+
     Scaffold(
         topBar = { AppBar(title = stringResource(KMR.strings.recom_explore), navigateUp = navigateUp) },
     ) { padding ->
+        PullRefresh(
+            refreshing = loading && results.isNotEmpty() && page == 1,
+            enabled = !loading,
+            onRefresh = {
+                page = 1
+                retryTick++
+            },
+            indicatorPadding = padding,
+        ) {
             LazyVerticalGrid(
-                GridCells.Adaptive(104.dp),
+                columns = GridCells.Adaptive(if (tablet) 142.dp else 104.dp),
                 state = gridState,
                 contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = padding.calculateTopPadding(),
-                    bottom = padding.calculateBottomPadding() + 16.dp,
+                    start = if (tablet) 24.dp else 16.dp,
+                    end = if (tablet) 24.dp else 16.dp,
+                    top = padding.calculateTopPadding() + 4.dp,
+                    bottom = padding.calculateBottomPadding() + 20.dp,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedTextField(
                             value = text,
                             onValueChange = {
                                 text = it.take(80)
                                 page = 1
+                                results = emptyList()
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text("Search titles") },
+                            placeholder = { Text("Search manga, manhwa, genres...") },
+                            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (text.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = {
+                                            text = ""
+                                            page = 1
+                                            results = emptyList()
+                                        },
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.Close,
+                                            contentDescription = stringResource(KMR.strings.recom_clear_search),
+                                        )
+                                    }
+                                }
+                            },
                             singleLine = true,
                             shape = CircleShape,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                         )
-                        Chips(origins, origin) {
-                            origin = it
-                            page = 1
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ChipsInline(origins, origin) {
+                                origin = it
+                                page = 1
+                                results = emptyList()
+                            }
+                            ChipsInline(statuses, status) {
+                                status = it
+                                page = 1
+                                results = emptyList()
+                            }
                         }
-                        Chips(statuses, status) {
-                            status = it
-                            page = 1
-                        }
-                        Chips(sorts, sort) {
-                            sort = it
-                            page = 1
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ChipsInline(sorts, sort) {
+                                sort = it
+                                page = 1
+                                results = emptyList()
+                            }
                         }
                     }
                 }
+
                 // KMK -->
                 if (browsing) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(
                             stringResource(KMR.strings.recom_browse_genre),
                             style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(top = 6.dp),
                         )
                     }
                     items(
-                        genres.chunked(columns),
-                        key = { it.first() },
+                        genres.chunked(genreColumns),
+                        key = { "genre-row-${it.first()}" },
                         span = { GridItemSpan(maxLineSpan) },
                     ) { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             row.forEach { name ->
                                 GenreCard(name, covers[name], { showGenre(name) }, Modifier.weight(1f))
                             }
-                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                            repeat(genreColumns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
+
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 8.dp),
+                    ) {
                         Text(
                             genre ?: stringResource(
                                 if (browsing) KMR.strings.recom_trending else KMR.strings.recom_results,
                             ),
                             Modifier.weight(1f),
                             style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
                         )
+                        if (results.isNotEmpty() && !browsing) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier.padding(end = 6.dp),
+                            ) {
+                                Text(
+                                    "${results.size}${if (more) "+" else ""}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
                         if (!browsing) {
-                            TextButton(
-                                onClick = {
-                                    text = ""
-                                    origin = null
-                                    status = null
-                                    sort = "TRENDING_DESC"
-                                    showGenre(null)
-                                },
-                            ) { Text(stringResource(KMR.strings.recom_all_genres)) }
+                            TextButton(onClick = ::clearAll) {
+                                Text(stringResource(KMR.strings.recom_all_genres))
+                            }
                         }
                     }
                 }
                 // KMK <--
-                items(results, key = { it.id }) { item ->
-                    Column(
-                        Modifier.clickable {
-                            scope.launch {
-                                val local = Injekt.get<GetLibraryManga>().await()
-                                    .firstOrNull { it.manga.title.equals(item.title, ignoreCase = true) }
-                                navigator.push(
-                                    if (local != null) {
-                                        MangaScreen(local.manga.id)
-                                    } else {
-                                        GlobalSearchScreen(item.title, offerExtensions = true)
-                                    },
-                                )
-                            }
-                        },
-                    ) {
-                        AsyncImage(
-                            model = item.cover,
-                            contentDescription = item.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)),
-                        )
-                        Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+
+                if (loading && results.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        PosterGridSkeleton(columns = skeletonColumns, rows = 3)
+                    }
+                } else {
+                    items(results, key = { it.id }) { item ->
+                        Column(
+                            Modifier.pressable {
+                                scope.launch {
+                                    val local = Injekt.get<GetLibraryManga>().await()
+                                        .firstOrNull { it.manga.title.equals(item.title, ignoreCase = true) }
+                                    navigator.push(
+                                        if (local != null) {
+                                            MangaScreen(local.manga.id)
+                                        } else {
+                                            GlobalSearchScreen(item.title, offerExtensions = true)
+                                        },
+                                    )
+                                }
+                            },
+                        ) {
+                            AsyncImage(
+                                model = item.cover,
+                                contentDescription = item.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(2f / 3f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
+                            )
+                            Text(
+                                item.title,
+                                maxLines = 2,
+                                minLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                        }
                     }
                 }
+
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     when {
-                        loading -> CircularProgressIndicator()
-                        failed -> Text("Search failed. Change the search or try again shortly.")
-                        results.isEmpty() -> Text("No titles match.")
-                        more -> TextButton(onClick = { page++ }) { Text("Load more") }
+                        loading && results.isNotEmpty() -> Box(
+                            Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp) }
+                        failed -> RecomEmptyState(
+                            icon = Icons.Outlined.WifiOff,
+                            title = stringResource(KMR.strings.recom_search_failed),
+                            actionLabel = stringResource(KMR.strings.for_you_retry),
+                            onAction = { retryTick++ },
+                            modifier = Modifier.padding(vertical = 12.dp),
+                        )
+                        !loading && results.isEmpty() -> RecomEmptyState(
+                            icon = Icons.Outlined.SearchOff,
+                            title = stringResource(KMR.strings.recom_no_matches),
+                            actionLabel = if (!browsing) stringResource(KMR.strings.recom_all_genres) else null,
+                            onAction = if (!browsing) ::clearAll else null,
+                            modifier = Modifier.padding(vertical = 12.dp),
+                        )
+                        more && !loading -> Box(
+                            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            OutlinedButton(onClick = { page++ }, shape = CircleShape) {
+                                Text(stringResource(KMR.strings.recom_load_more))
+                            }
+                        }
                     }
                 }
             }
         }
+    }
 }
 
 @Composable
-private fun Chips(options: List<Pair<String, String>>, selected: String?, onSelect: (String?) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { (value, label) ->
-            FilterChip(
-                selected = selected == value,
-                onClick = { onSelect(if (selected == value) null else value) },
-                label = { Text(label) },
-            )
-        }
+private fun ChipsInline(options: List<Pair<String, String>>, selected: String?, onSelect: (String?) -> Unit) {
+    options.forEach { (value, label) ->
+        FilterChip(
+            selected = selected == value,
+            onClick = { onSelect(if (selected == value) null else value) },
+            label = { Text(label) },
+            shape = CircleShape,
+        )
     }
 }

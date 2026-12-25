@@ -67,9 +67,35 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="r$(git rev-list --count HEAD)"
-          # A re-run finds the release already there, so replace its files
+          prev_tag="$(git tag --list 'r*' --sort=-version:refname | grep -Fxv "$tag" | head -n 1 || true)"
+          if [ -n "$prev_tag" ]; then
+            range="$prev_tag..HEAD"
+            commits="$(git log --no-merges --pretty=format:'- %s (`%h`)' "$range")"
+            compare="https://github.com/$GITHUB_REPOSITORY/compare/$prev_tag...$tag"
+          else
+            commits="$(git log --no-merges -n 15 --pretty=format:'- %s (`%h`)')"
+            compare=""
+          fi
+          if [ -z "$commits" ]; then
+            commits="- Maintenance build (\`$(git rev-parse --short HEAD)\`)"
+          fi
+          {
+            echo "## What's changed"
+            echo ""
+            echo "$commits"
+            echo ""
+            if [ -n "$compare" ]; then
+              echo "**Full changelog:** [$prev_tag → $tag]($compare)"
+              echo ""
+            fi
+            echo "## Downloads"
+            echo "- \`Recomikku-arm64.apk\` — recommended for most modern Android phones and tablets (Android 8.0+)."
+            echo "- \`Recomikku-universal.apk\` — use this if the arm64 build does not install on your device."
+          } > release_notes.md
+          # A re-run finds the release already there, so replace its files and refresh notes
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$tag" apks/*.apk --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file release_notes.md
           else
-            gh release create "$tag" apks/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Recomikku build ${{ github.run_number }}" --notes "Android 8.0 or newer. Use the arm64 file on most phones."
+            gh release create "$tag" apks/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Recomikku $tag" --notes-file release_notes.md
           fi

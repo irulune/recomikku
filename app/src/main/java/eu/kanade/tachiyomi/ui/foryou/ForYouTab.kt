@@ -59,6 +59,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -343,15 +344,16 @@ data object ForYouTab : Tab {
                 Crossfade(state, animationSpec = tween(350), label = "forYou") { current ->
                     when (current) {
                         0 -> Skeleton(Modifier.padding(padding))
-                        1 -> Column(
-                            Modifier.fillMaxSize().padding(padding).padding(32.dp),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                        1 -> Box(
+                            Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Text(stringResource(KMR.strings.for_you_load_error), textAlign = TextAlign.Center)
-                            Button(onClick = { attempt++ }, modifier = Modifier.padding(top = 16.dp)) {
-                                Text(stringResource(KMR.strings.for_you_retry))
-                            }
+                            RecomEmptyState(
+                                icon = Icons.Outlined.WifiOff,
+                                title = stringResource(KMR.strings.for_you_load_error),
+                                actionLabel = stringResource(KMR.strings.for_you_retry),
+                                onAction = { attempt++ },
+                            )
                         }
                         else -> LazyColumn(
                             state = listState,
@@ -1156,28 +1158,46 @@ private fun TitleDetailOverlay(
 
 @Composable
 private fun Skeleton(modifier: Modifier) {
-    val motion = rememberMotion()
-    val shift by rememberInfiniteTransition(label = "shimmer").animateFloat(
-        0f,
-        if (motion) 2000f else 0f,
-        infiniteRepeatable(tween(1300, easing = LinearEasing)),
-        label = "shift",
-    )
-    val base = MaterialTheme.colorScheme.surfaceContainer
-    val brush = Brush.linearGradient(
-        listOf(base, MaterialTheme.colorScheme.surfaceContainerHighest, base),
-        start = Offset(shift - 600f, 0f),
-        end = Offset(shift, 300f),
-    )
-    Column(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        val ratio = if (isTabletUi()) 2.1f else 4f / 5f
-        Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(24.dp)).background(brush))
-        Box(Modifier.padding(top = 28.dp).size(180.dp, 22.dp).clip(RoundedCornerShape(8.dp)).background(brush))
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            repeat(if (isTabletUi()) 6 else 3) {
-                Box(Modifier.weight(1f).aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)).background(brush))
+    val brush = rememberShimmerBrush()
+    val tablet = isTabletUi()
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        // Hero billboard skeleton
+        val ratio = if (tablet) 2.2f else 0.86f
+        ShimmerBox(
+            modifier = Modifier.fillMaxWidth().aspectRatio(ratio),
+            shape = RoundedCornerShape(24.dp),
+            brush = brush,
+        )
+        // Origin pills skeleton
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            repeat(4) {
+                ShimmerBox(
+                    modifier = Modifier.size(width = if (it == 0) 56.dp else 78.dp, height = 32.dp),
+                    shape = CircleShape,
+                    brush = brush,
+                )
             }
         }
+        // Continue reading rail skeleton
+        ShimmerBox(modifier = Modifier.size(168.dp, 20.dp), shape = RoundedCornerShape(8.dp), brush = brush)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(if (tablet) 4 else 2) {
+                ShimmerBox(
+                    modifier = Modifier.weight(1f).height(112.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    brush = brush,
+                )
+            }
+        }
+        // Top 10 shelf skeleton
+        ShimmerBox(modifier = Modifier.size(192.dp, 20.dp), shape = RoundedCornerShape(8.dp), brush = brush)
+        PosterGridSkeleton(columns = if (tablet) 5 else 3, rows = 1)
     }
 }
 
