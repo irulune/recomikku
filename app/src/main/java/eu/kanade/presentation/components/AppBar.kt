@@ -62,6 +62,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.kanade.presentation.theme.LocalGlasmio
 import kotlinx.collections.immutable.ImmutableList
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -149,7 +150,7 @@ fun AppBar(
         modifier = modifier,
     ) {
         // Pushed screens get a centered inline title, root tabs a large leading one
-        val centered = navigateUp != null && !isActionMode
+        val centered = LocalGlasmio.current && navigateUp != null && !isActionMode
         val navigation: @Composable () -> Unit = {
             if (isActionMode) {
                 IconButton(onClick = onCancelActionMode) {

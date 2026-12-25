@@ -284,4 +284,10 @@
     <string name="recom_trending">Trending now</string>
     <string name="recom_results">Results</string>
     <string name="recom_all_genres">All genres</string>
+    <string name="pref_glasmio">Glasmio interface</string>
+    <string name="pref_glasmio_summary">iOS style look using the Glasmio library. Restarts the screen.</string>
+    <string name="pref_glasmio_unsupported">Needs Android 12 or newer</string>
+    <string name="pref_glasmio_reduce_transparency">Reduce transparency</string>
+    <string name="pref_glasmio_refraction">Liquid Glass refraction</string>
+    <string name="pref_glasmio_refraction_summary">Needs Android 13 or newer</string>
 </resources>

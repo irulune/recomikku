@@ -9,9 +9,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +46,10 @@ import eu.kanade.presentation.theme.colorscheme.TealTurqoiseColorScheme
 import eu.kanade.presentation.theme.colorscheme.TidalWaveColorScheme
 import eu.kanade.presentation.theme.colorscheme.YinYangColorScheme
 import eu.kanade.presentation.theme.colorscheme.YotsubaColorScheme
+import eu.kanade.tachiyomi.R
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.GlassAppearance
+import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -99,31 +109,94 @@ private fun BaseTachiyomiTheme(
 ) {
     val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
-    MaterialExpressiveTheme(
-        colorScheme = remember(appTheme, isDark, isAmoled) {
-            getThemeColorScheme(
-                context = context,
-                appTheme = appTheme,
+    val uiPreferences = remember { Injekt.get<UiPreferences>() }
+    // Read once: turning it on or off recreates the activity
+    val glasmio = remember { supportsGlasmio() && uiPreferences.glasmioEnabled.get() }
+    val colorScheme = remember(appTheme, isDark, isAmoled, glasmio) {
+        val scheme = getThemeColorScheme(
+            context = context,
+            appTheme = appTheme,
+            isDark = isDark,
+            isAmoled = isAmoled,
+        )
+        if (glasmio && appTheme == AppTheme.DEFAULT) scheme.iosNeutrals(isDark, isAmoled) else scheme
+    }
+    if (glasmio) {
+        val reduceTransparency by uiPreferences.glasmioReduceTransparency.collectAsState()
+        val refraction by uiPreferences.glasmioRefraction.collectAsState()
+        CompositionLocalProvider(LocalGlasmio provides true) {
+            GlasmioTheme(
                 isDark = isDark,
-                isAmoled = isAmoled,
+                colorScheme = colorScheme,
+                typography = IosTypography,
+                appearance = GlassAppearance(
+                    liquidGlassEnabled = refraction,
+                    reduceTransparency = reduceTransparency,
+                ),
+                content = content,
             )
-        },
-        shapes = RecomShapes,
-        typography = RecomTypography,
-        content = content,
-    )
+        }
+    } else {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            shapes = RecomShapes,
+            typography = RecomTypography,
+            content = content,
+        )
+    }
 }
 
 private val RecomShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
-// Apple text style sizes and tracking, set in the system font
+@OptIn(ExperimentalTextApi::class)
+private val Bricolage = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold).map {
+        val weight = FontVariation.weight(it.weight)
+        Font(R.font.bricolage_grotesque, it, variationSettings = FontVariation.Settings(weight))
+    },
+)
+
 private val RecomTypography = Typography().let { base ->
+    base.copy(
+        displayLarge = base.displayLarge.copy(fontFamily = Bricolage),
+        displayMedium = base.displayMedium.copy(fontFamily = Bricolage),
+        displaySmall = base.displaySmall.copy(fontFamily = Bricolage),
+        headlineLarge = base.headlineLarge.copy(
+            fontFamily = Bricolage,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-1).sp,
+        ),
+        headlineMedium = base.headlineMedium.copy(
+            fontFamily = Bricolage,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.6).sp,
+        ),
+        headlineSmall = base.headlineSmall.copy(fontFamily = Bricolage),
+        titleLarge = base.titleLarge.copy(
+            fontFamily = Bricolage,
+            fontWeight = FontWeight.Bold,
+            fontSize = 24.sp,
+            letterSpacing = (-0.4).sp,
+        ),
+        titleMedium = base.titleMedium.copy(fontFamily = Bricolage, fontWeight = FontWeight.SemiBold),
+        titleSmall = base.titleSmall.copy(fontFamily = Bricolage),
+        bodyLarge = base.bodyLarge.copy(fontFamily = Bricolage),
+        bodyMedium = base.bodyMedium.copy(fontFamily = Bricolage),
+        bodySmall = base.bodySmall.copy(fontFamily = Bricolage),
+        labelLarge = base.labelLarge.copy(fontFamily = Bricolage),
+        labelMedium = base.labelMedium.copy(fontFamily = Bricolage),
+        labelSmall = base.labelSmall.copy(fontFamily = Bricolage),
+    )
+}
+
+// Apple text style sizes and tracking, set in the system font
+private val IosTypography = Typography().let { base ->
     base.copy(
         displayLarge = base.displayLarge.copy(fontSize = 48.sp, lineHeight = 56.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp),
         displayMedium = base.displayMedium.copy(fontSize = 40.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
@@ -186,12 +259,11 @@ private fun getThemeColorScheme(
             colorSchemes.getOrDefault(appTheme, TachiyomiColorScheme)
         }
     }
-    val scheme = colorScheme.getColorScheme(
+    return colorScheme.getColorScheme(
         isDark = isDark,
         isAmoled = isAmoled,
         overrideDarkSurfaceContainers = appTheme != AppTheme.MONET,
     )
-    return if (appTheme == AppTheme.DEFAULT) scheme.iosNeutrals(isDark, isAmoled) else scheme
 }
 
 private val colorSchemes: Map<AppTheme, BaseColorScheme> = mapOf(

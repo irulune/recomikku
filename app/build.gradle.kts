@@ -184,6 +184,8 @@ kotlin {
 }
 
 dependencies {
+    // Glasmio needs Android 12. The manifest overrides its minSdk and the app only calls it on 12+.
+    implementation("io.github.neoruaa.glasmio:glasmio-ui:0.1.7")
     implementation(projects.i18n)
     // KMK -->
     implementation(projects.i18nKmk)

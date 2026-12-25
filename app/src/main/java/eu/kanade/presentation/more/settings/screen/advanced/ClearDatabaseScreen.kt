@@ -37,6 +37,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.browse.components.SourceIcon
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
+import eu.kanade.presentation.components.AppSwitch
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
@@ -52,7 +53,6 @@ import tachiyomi.domain.source.model.Source
 import tachiyomi.domain.source.model.SourceWithCount
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.LazyColumnWithAction
-import tachiyomi.presentation.core.components.material.IosSwitch
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -95,7 +95,7 @@ class ClearDatabaseScreen : Screen() {
                                         text = stringResource(MR.strings.clear_db_exclude_read),
                                         modifier = Modifier.weight(1f),
                                     )
-                                    IosSwitch(
+                                    AppSwitch(
                                         checked = keepReadManga,
                                         onCheckedChange = { keepReadManga = it },
                                     )

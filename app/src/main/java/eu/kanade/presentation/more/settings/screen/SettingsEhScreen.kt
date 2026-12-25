@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import eu.kanade.domain.source.interactor.ToggleIncognito
+import eu.kanade.presentation.components.AppSwitch
 import eu.kanade.presentation.library.components.SyncFavoritesWarningDialog
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
@@ -72,7 +73,6 @@ import tachiyomi.domain.manga.interactor.GetExhFavoriteMangaWithMetadata
 import tachiyomi.domain.manga.interactor.GetFlatMetadataById
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
-import tachiyomi.presentation.core.components.material.IosSwitch
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
@@ -701,7 +701,7 @@ object SettingsEhScreen : SearchableSettings {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(text = title)
-            IosSwitch(checked = value, onCheckedChange = null)
+            AppSwitch(checked = value, onCheckedChange = null)
         }
     }
 

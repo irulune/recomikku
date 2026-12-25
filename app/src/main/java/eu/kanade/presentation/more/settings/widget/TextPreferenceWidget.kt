@@ -24,6 +24,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.LocalGlasmio
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 
@@ -40,6 +41,7 @@ fun TextPreferenceWidget(
     widget: @Composable (() -> Unit)? = null,
     onPreferenceClick: (() -> Unit)? = null,
 ) {
+    val glasmio = LocalGlasmio.current
     BasePreferenceWidget(
         modifier = modifier,
         title = title,
@@ -71,7 +73,15 @@ fun TextPreferenceWidget(
             null
         },
         icon = if (icon is ImageVector || icon is Painter) {
-            {
+            tile@{
+                if (!glasmio) {
+                    if (icon is ImageVector) {
+                        Icon(imageVector = icon, tint = iconTint, contentDescription = null)
+                    } else if (icon is Painter) {
+                        Icon(painter = icon, tint = iconTint, contentDescription = null)
+                    }
+                    return@tile
+                }
                 // Settings-style icon tile
                 Box(
                     contentAlignment = Alignment.Center,

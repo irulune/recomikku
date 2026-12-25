@@ -48,6 +48,7 @@ import eu.kanade.domain.extension.interactor.ExtensionSourceItem
 import eu.kanade.presentation.browse.components.ExtensionIcon
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
+import eu.kanade.presentation.components.AppSwitch
 import eu.kanade.presentation.components.WarningBanner
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TrailingWidgetBuffer
@@ -62,7 +63,6 @@ import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
-import tachiyomi.presentation.core.components.material.IosSwitch
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -388,7 +388,7 @@ private fun DetailsHeader(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IosSwitch(
+                    AppSwitch(
                         checked = extIncognitoMode,
                         onCheckedChange = onExtIncognitoChange,
                         modifier = Modifier.padding(start = TrailingWidgetBuffer),
@@ -472,7 +472,7 @@ private fun SourceSwitchPreference(
                     }
                 }
 
-                IosSwitch(
+                AppSwitch(
                     checked = source.enabled,
                     onCheckedChange = null,
                     modifier = Modifier.padding(start = TrailingWidgetBuffer),

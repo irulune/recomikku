@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.more.settings.LocalPreferenceHighlighted
 import eu.kanade.presentation.more.settings.LocalPreferenceMinHeight
+import eu.kanade.presentation.theme.LocalGlasmio
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
 
@@ -55,17 +56,24 @@ internal fun BasePreferenceWidget(
 ) {
     val highlighted = LocalPreferenceHighlighted.current
     val minHeight = LocalPreferenceMinHeight.current
+    val glasmio = LocalGlasmio.current
     val position = LocalPreferencePosition.current
     val top = if (position.first) 22.dp else 0.dp
     val bottom = if (position.last) 22.dp else 0.dp
     val separator = MaterialTheme.colorScheme.outlineVariant
     Row(
         modifier = modifier
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
+            .padding(horizontal = if (glasmio) 16.dp else 12.dp, vertical = if (glasmio) 0.dp else 2.dp)
+            .clip(
+                if (glasmio) {
+                    RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
+                } else {
+                    RoundedCornerShape(14.dp)
+                },
+            )
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .drawBehind {
-                if (!position.first) {
+                if (glasmio && !position.first) {
                     drawLine(separator, Offset(16.dp.toPx(), 0f), Offset(size.width, 0f), 0.5.dp.toPx())
                 }
             }
@@ -92,7 +100,7 @@ internal fun BasePreferenceWidget(
                     text = title,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 2,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = if (glasmio) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleLarge,
                     fontSize = TitleFontSize,
                 )
             }

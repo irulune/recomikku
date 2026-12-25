@@ -23,6 +23,11 @@ class UiPreferences(
         AppTheme.DEFAULT,
     )
 
+    val glasmioEnabled: Preference<Boolean> = preferenceStore.getBoolean("pref_glasmio", false)
+    val glasmioReduceTransparency: Preference<Boolean> =
+        preferenceStore.getBoolean("pref_glasmio_reduce_transparency", false)
+    val glasmioRefraction: Preference<Boolean> = preferenceStore.getBoolean("pref_glasmio_refraction", true)
+
     val themeDarkAmoled: Preference<Boolean> = preferenceStore.getBoolean("pref_theme_dark_amoled_key", false)
 
     // KMK -->

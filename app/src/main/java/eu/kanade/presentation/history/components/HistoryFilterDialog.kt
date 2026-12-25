@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import eu.kanade.presentation.components.AppSwitch
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.tachiyomi.ui.history.HistorySettingsScreenModel
@@ -25,7 +26,6 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.SettingsItemsPaddings
 import tachiyomi.presentation.core.components.TriStateItem
-import tachiyomi.presentation.core.components.material.IosSwitch
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -94,7 +94,7 @@ private fun ColumnScope.FilterSheet(
             style = MaterialTheme.typography.bodyMedium,
         )
 
-        IosSwitch(
+        AppSwitch(
             checked = panoramaCover,
             onCheckedChange = { screenModel.toggleSwitch(HistoryPreferences::usePanoramaCover) },
         )

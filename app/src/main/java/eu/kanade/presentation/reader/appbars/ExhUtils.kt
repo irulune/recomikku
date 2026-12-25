@@ -40,8 +40,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.kanade.presentation.components.AppSwitch
 import tachiyomi.i18n.sy.SYMR
-import tachiyomi.presentation.core.components.material.IosSwitch
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -109,7 +109,7 @@ fun ExhUtils(
                             Modifier.weight(1f),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            IosSwitch(
+                            AppSwitch(
                                 checked = isAutoScroll,
                                 onCheckedChange = null,
                                 enabled = isAutoScrollEnabled,

@@ -1,6 +1,7 @@
 package eu.kanade.presentation.more.settings.screen
 
 import android.app.Activity
+import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -8,6 +9,8 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -24,6 +27,8 @@ import eu.kanade.presentation.more.settings.screen.appearance.AppCustomThemeColo
 import eu.kanade.presentation.more.settings.screen.appearance.AppLanguageScreen
 import eu.kanade.presentation.more.settings.widget.AppThemeModePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.AppThemePreferenceWidget
+import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
+import eu.kanade.presentation.theme.supportsGlasmio
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableMap
@@ -51,6 +56,7 @@ object SettingsAppearanceScreen : SearchableSettings {
 
         return listOf(
             getThemeGroup(uiPreferences = uiPreferences),
+            getGlasmioGroup(uiPreferences = uiPreferences),
             // KMK -->
             getMangaInfoThemeGroup(uiPreferences = uiPreferences),
             // KMK <--
@@ -59,6 +65,49 @@ object SettingsAppearanceScreen : SearchableSettings {
             getNavbarGroup(uiPreferences = uiPreferences),
             getForkGroup(uiPreferences = uiPreferences),
             // SY <--
+        )
+    }
+
+    @Composable
+    private fun getGlasmioGroup(uiPreferences: UiPreferences): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val supported = supportsGlasmio()
+        val enabled by uiPreferences.glasmioEnabled.collectAsState()
+        val title = stringResource(KMR.strings.pref_glasmio)
+        val summary = stringResource(
+            if (supported) KMR.strings.pref_glasmio_summary else KMR.strings.pref_glasmio_unsupported,
+        )
+
+        return Preference.PreferenceGroup(
+            title = title,
+            preferenceItems = persistentListOf(
+                // Disabled preferences are hidden, so draw a greyed out row instead
+                Preference.PreferenceItem.CustomPreference(title = title) {
+                    SwitchPreferenceWidget(
+                        modifier = Modifier.alpha(if (supported) 1f else 0.38f),
+                        title = title,
+                        subtitle = summary,
+                        checked = supported && enabled,
+                        onCheckedChanged = { value ->
+                            if (supported) {
+                                uiPreferences.glasmioEnabled.set(value)
+                                (context as? Activity)?.let { ActivityCompat.recreate(it) }
+                            }
+                        },
+                    )
+                },
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.glasmioReduceTransparency,
+                    title = stringResource(KMR.strings.pref_glasmio_reduce_transparency),
+                    enabled = supported && enabled,
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.glasmioRefraction,
+                    title = stringResource(KMR.strings.pref_glasmio_refraction),
+                    subtitle = stringResource(KMR.strings.pref_glasmio_refraction_summary),
+                    enabled = supported && enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+                ),
+            ),
         )
     }
 
