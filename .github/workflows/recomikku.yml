@@ -66,4 +66,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "r$(git rev-list --count HEAD)" apks/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Recomikku build ${{ github.run_number }}" --notes "Android 8.0 or newer. Use the arm64 file on most phones."
+          tag="r$(git rev-list --count HEAD)"
+          # A re-run finds the release already there, so replace its files
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$tag" apks/*.apk --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" apks/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Recomikku build ${{ github.run_number }}" --notes "Android 8.0 or newer. Use the arm64 file on most phones."
+          fi
