@@ -60,13 +60,13 @@ internal class SourcesStep : OnboardingStep {
             Icon(
                 imageVector = Icons.Outlined.Extension,
                 contentDescription = null,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(44.dp),
                 tint = MaterialTheme.colorScheme.primary,
             )
             Text(
                 text = stringResource(KMR.strings.recom_onboarding_sources_title),
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Black,
             )
             Text(
                 text = stringResource(KMR.strings.recom_onboarding_sources_desc),
@@ -76,8 +76,11 @@ internal class SourcesStep : OnboardingStep {
 
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = 2.dp,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                ),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -91,9 +94,9 @@ internal class SourcesStep : OnboardingStep {
                             installedExtensions.size,
                             storeCount,
                         ),
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             }

@@ -315,4 +315,19 @@
     <string name="recom_cloud_search_hint">Search your cloud library</string>
     <string name="recom_cloud_empty">Nothing in this list yet.</string>
     <string name="recom_cloud_sign_in_desc">Sign in to Recom to view, filter, and sync your cloud library.</string>
+    <string name="recom_onboarding_step_of">Step %1$d of %2$d</string>
+    <string name="recom_onboarding_back">Back</string>
+    <string name="recom_onboarding_restore">Restore from backup</string>
+    <string name="recom_onboarding_selected_count">%1$d selected</string>
+    <string name="recom_onboarding_pick_at_least">%1$d / %2$d selected</string>
+    <string name="recom_onboarding_tagline">Read your manga, and always know what to read next.</string>
+    <string name="recom_onboarding_perk_picks">Personalized For You picks &amp; Top 10 shelves</string>
+    <string name="recom_onboarding_perk_sync">Sync reading progress &amp; cloud library</string>
+    <string name="recom_onboarding_perk_tablet">Built for phones &amp; tablets</string>
+    <string name="recom_onboarding_storage_title">Choose storage folder</string>
+    <string name="recom_onboarding_storage_ready">Folder ready</string>
+    <string name="recom_onboarding_storage_needed">Required</string>
+    <string name="recom_onboarding_permissions_title">Recommended permissions</string>
+    <string name="recom_onboarding_permissions_subtitle">Grant what you need now, or change these anytime in Settings.</string>
+    <string name="recom_onboarding_granted">Granted</string>
 </resources>
