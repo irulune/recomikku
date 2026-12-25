@@ -349,37 +349,73 @@ class ReaderActivity : BaseActivity() {
                     val total = remember(state.currentChapter) { runCatching { viewModel.getChapters().size }.getOrDefault(0) }
                     val number = state.currentChapter?.chapter?.chapter_number?.takeIf { it >= 0 }
                         ?.toString()?.removeSuffix(".0") ?: "?"
-                    // Hides itself after a few idle seconds; opening and closing the menu brings it back
+                    // Hides itself after a few idle seconds; opening and closing the menu or tapping any tool resets it
                     var railVisible by remember { mutableStateOf(true) }
                     var touched by remember { mutableStateOf(0) }
+                    var isFullscreen by remember { mutableStateOf(readerPreferences.fullscreen.get()) }
                     LaunchedEffect(state.currentChapter, state.autoScroll, touched) {
                         railVisible = true
-                        delay(3.seconds)
+                        delay(4.seconds)
                         railVisible = false
                     }
-                    AnimatedVisibility(railVisible, Modifier.align(Alignment.TopEnd), fadeIn(), fadeOut()) {
+                    AnimatedVisibility(
+                        visible = railVisible,
+                        modifier = Modifier.align(Alignment.TopEnd),
+                        enter = androidx.compose.animation.slideInHorizontally { it / 2 } + fadeIn(),
+                        exit = androidx.compose.animation.slideOutHorizontally { it / 2 } + fadeOut(),
+                    ) {
                         ReaderChapterPill(
-                            label = "Ch.$number / $total",
-                            onPrevious = ::loadPreviousChapter.takeIf { state.viewerChapters?.prevChapter != null },
-                            onNext = ::loadNextChapter.takeIf { state.viewerChapters?.nextChapter != null },
-                            modifier = Modifier.safeDrawingPadding().padding(8.dp),
+                            label = "Ch. $number / $total",
+                            onPrevious = state.viewerChapters?.prevChapter?.let {
+                                {
+                                    touched++
+                                    loadPreviousChapter()
+                                }
+                            },
+                            onNext = state.viewerChapters?.nextChapter?.let {
+                                {
+                                    touched++
+                                    loadNextChapter()
+                                }
+                            },
+                            modifier = Modifier.safeDrawingPadding().padding(end = 10.dp, top = 8.dp),
                         )
                     }
-                    AnimatedVisibility(railVisible, Modifier.align(Alignment.CenterEnd), fadeIn(), fadeOut()) {
+                    AnimatedVisibility(
+                        visible = railVisible,
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                        enter = androidx.compose.animation.slideInHorizontally { it } + fadeIn(),
+                        exit = androidx.compose.animation.slideOutHorizontally { it } + fadeOut(),
+                    ) {
                         ReaderSideRail(
                             autoScrolling = state.autoScroll,
+                            isFullscreen = isFullscreen,
                             onHome = {
                                 startActivity(
                                     Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
                                 )
                                 finish()
                             },
-                            onReadingMode = viewModel::openReadingModeSelectDialog,
-                            onComments = ::openChapterInWebView.takeIf { viewModel.getSource() is HttpSource },
-                            onChapterList = viewModel::openChapterListDialog,
+                            onReadingMode = {
+                                touched++
+                                viewModel.openReadingModeSelectDialog()
+                            },
+                            onComments = if (viewModel.getSource() is HttpSource) {
+                                {
+                                    touched++
+                                    openChapterInWebView()
+                                }
+                            } else {
+                                null
+                            },
+                            onChapterList = {
+                                touched++
+                                viewModel.openChapterListDialog()
+                            },
                             onFullscreen = {
                                 touched++
                                 val on = !readerPreferences.fullscreen.get()
+                                isFullscreen = on
                                 readerPreferences.fullscreen.set(on)
                                 if (on) {
                                     windowInsetsController.hide(WindowInsetsCompat.Type.systemBars())
@@ -388,12 +424,19 @@ class ReaderActivity : BaseActivity() {
                                 }
                             },
                             onAutoScroll = {
+                                touched++
                                 if (!state.autoScroll && !state.isAutoScrollEnabled) viewModel.setAutoScrollFrequency("3")
                                 viewModel.toggleAutoScroll(!state.autoScroll)
                             },
-                            onSettings = viewModel::openSettingsDialog,
-                            onHelp = { help = true },
-                            modifier = Modifier.padding(end = 8.dp),
+                            onSettings = {
+                                touched++
+                                viewModel.openSettingsDialog()
+                            },
+                            onHelp = {
+                                touched++
+                                help = true
+                            },
+                            modifier = Modifier.safeDrawingPadding().padding(end = 10.dp),
                         )
                     }
                     if (help) {

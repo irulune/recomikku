@@ -310,8 +310,12 @@ private fun LazyListScope.card(content: @Composable () -> Unit) {
     item {
         Surface(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+            ),
             content = content,
         )
     }

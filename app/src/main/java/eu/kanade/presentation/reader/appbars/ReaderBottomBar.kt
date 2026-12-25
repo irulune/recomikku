@@ -1,7 +1,12 @@
 package eu.kanade.presentation.reader.appbars
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FormatListNumbered
@@ -14,8 +19,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderBottomButton
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
@@ -51,83 +61,101 @@ fun ReaderBottomBar(
     modifier: Modifier = Modifier,
 ) {
     // KMK -->
-    val iconColor = MaterialTheme.colorScheme.primary
+    val haptics = LocalHapticFeedback.current
+    val idleTint = MaterialTheme.colorScheme.onSurface
+    val activeTint = MaterialTheme.colorScheme.primary
+    val activeBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+
+    @Composable
+    fun BarIconButton(
+        active: Boolean = false,
+        onClick: () -> Unit,
+        content: @Composable (Color) -> Unit,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(if (active) activeBg else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            IconButton(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+                modifier = Modifier.size(42.dp),
+            ) {
+                content(if (active) activeTint else idleTint)
+            }
+        }
+    }
     // KMK <--
+
     Row(
         modifier = modifier
-            .pointerInput(Unit) {},
+            .pointerInput(Unit) {}
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // SY -->
         if (ReaderBottomButton.ViewChapters.isIn(enabledButtons)) {
-            IconButton(onClick = onClickChapterList) {
+            BarIconButton(onClick = onClickChapterList) { tint ->
                 Icon(
                     imageVector = Icons.Outlined.FormatListNumbered,
                     contentDescription = stringResource(MR.strings.chapters),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
+                    tint = tint,
                 )
             }
         }
 
         if (ReaderBottomButton.WebView.isIn(enabledButtons) && onClickWebView != null) {
-            IconButton(onClick = onClickWebView) {
+            BarIconButton(onClick = onClickWebView) { tint ->
                 Icon(
                     imageVector = Icons.Outlined.Public,
                     contentDescription = stringResource(MR.strings.action_open_in_web_view),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
+                    tint = tint,
                 )
             }
         }
 
         if (ReaderBottomButton.Browser.isIn(enabledButtons) && onClickBrowser != null) {
-            IconButton(onClick = onClickBrowser) {
+            BarIconButton(onClick = onClickBrowser) { tint ->
                 Icon(
                     imageVector = Icons.Outlined.Explore,
                     contentDescription = stringResource(MR.strings.action_open_in_browser),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
+                    tint = tint,
                 )
             }
         }
 
         if (ReaderBottomButton.Share.isIn(enabledButtons) && onClickShare != null) {
-            IconButton(onClick = onClickShare) {
+            BarIconButton(onClick = onClickShare) { tint ->
                 Icon(
                     imageVector = Icons.Outlined.Share,
                     contentDescription = stringResource(MR.strings.action_share),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
+                    tint = tint,
                 )
             }
         }
 
         if (ReaderBottomButton.ReadingMode.isIn(enabledButtons)) {
-            IconButton(onClick = onClickReadingMode) {
+            BarIconButton(onClick = onClickReadingMode) { tint ->
                 Icon(
                     painter = painterResource(readingMode.iconRes),
                     contentDescription = stringResource(MR.strings.viewer),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
+                    tint = tint,
                 )
             }
         }
 
         if (ReaderBottomButton.Rotation.isIn(enabledButtons)) {
-            IconButton(onClick = onClickOrientation) {
+            BarIconButton(onClick = onClickOrientation) { tint ->
                 Icon(
                     imageVector = orientation.icon,
                     contentDescription = stringResource(MR.strings.rotation_type),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
+                    tint = tint,
                 )
             }
         }
@@ -138,15 +166,13 @@ fun ReaderBottomBar(
             else -> ReaderBottomButton.CropBordersPager
         }
         if (cropBorders.isIn(enabledButtons)) {
-            IconButton(onClick = onClickCropBorder) {
+            BarIconButton(active = cropEnabled, onClick = onClickCropBorder) { tint ->
                 Icon(
                     painter = painterResource(
                         if (cropEnabled) R.drawable.ic_crop_24dp else R.drawable.ic_crop_off_24dp,
                     ),
                     contentDescription = stringResource(MR.strings.pref_crop_borders),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
+                    tint = tint,
                 )
             }
         }
@@ -156,36 +182,30 @@ fun ReaderBottomBar(
             ReaderBottomButton.PageLayout.isIn(enabledButtons) &&
             ReadingMode.isPagerType(currentReadingMode.flagValue)
         ) {
-            IconButton(onClick = onClickPageLayout) {
+            BarIconButton(active = doublePages, onClick = onClickPageLayout) { tint ->
                 Icon(
                     painter = painterResource(R.drawable.ic_book_open_variant_24dp),
                     contentDescription = stringResource(SYMR.strings.page_layout),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
+                    tint = tint,
                 )
             }
         }
 
         if (doublePages) {
-            IconButton(onClick = onClickShiftPage) {
+            BarIconButton(onClick = onClickShiftPage) { tint ->
                 Icon(
                     painter = painterResource(R.drawable.ic_page_next_outline_24dp),
                     contentDescription = stringResource(SYMR.strings.shift_double_pages),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
+                    tint = tint,
                 )
             }
         }
 
-        IconButton(onClick = onClickSettings) {
+        BarIconButton(onClick = onClickSettings) { tint ->
             Icon(
                 imageVector = Icons.Outlined.Settings,
                 contentDescription = stringResource(MR.strings.action_settings),
-                // KMK -->
-                tint = iconColor,
-                // KMK <--
+                tint = tint,
             )
         }
         // SY <--

@@ -94,11 +94,13 @@ fun ChapterNavigator(
     val backgroundColor = MaterialTheme.colorScheme
         .surfaceColorAtElevation(3.dp)
         .copy(alpha = if (isSystemInDarkTheme()) 0.9f else 0.95f)
+    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
     val buttonColor = IconButtonDefaults.filledIconButtonColors(
         containerColor = backgroundColor,
         disabledContainerColor = backgroundColor,
         // KMK -->
         contentColor = MaterialTheme.colorScheme.primary,
+        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
         // KMK <--
     )
     val textColor = MaterialTheme.colorScheme.onSurface
@@ -113,8 +115,12 @@ fun ChapterNavigator(
         ) {
             FilledIconButton(
                 enabled = if (isRtl) enabledNext else enabledPrevious,
-                onClick = if (isRtl) onNextChapter else onPreviousChapter,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (isRtl) onNextChapter() else onPreviousChapter()
+                },
                 colors = buttonColor,
+                modifier = Modifier.padding(end = 6.dp),
             ) {
                 Icon(
                     imageVector = Icons.Outlined.SkipPrevious,
@@ -126,53 +132,62 @@ fun ChapterNavigator(
 
             if (totalPages > 1) {
                 CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(backgroundColor)
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    androidx.compose.material3.Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(24.dp),
+                        color = backgroundColor,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
                     ) {
-                        Box(contentAlignment = Alignment.CenterEnd) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(contentAlignment = Alignment.CenterEnd) {
+                                Text(
+                                    // SY -->
+                                    text = currentPageText,
+                                    // SY <--
+                                    // KMK -->
+                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                    // KMK <--
+                                )
+                                // Taking up full length so the slider doesn't shift when 'currentPage' length changes
+                                Text(
+                                    text = totalPages.toString(),
+                                    color = Color.Transparent,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                )
+                            }
+
+                            val interactionSource = remember { MutableInteractionSource() }
+                            val sliderDragged by interactionSource.collectIsDraggedAsState()
+                            LaunchedEffect(currentPage) {
+                                if (sliderDragged) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            }
+                            Slider(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 8.dp),
+                                value = currentPage,
+                                valueRange = 1..totalPages,
+                                onValueChange = f@{
+                                    if (it == currentPage) return@f
+                                    onPageIndexChange(it - 1)
+                                },
+                                interactionSource = interactionSource,
+                            )
+
                             Text(
-                                // SY -->
-                                text = currentPageText,
-                                // SY <--
+                                text = totalPages.toString(),
                                 // KMK -->
                                 color = textColor,
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                                 // KMK <--
                             )
-                            // Taking up full length so the slider doesn't shift when 'currentPage' length changes
-                            Text(text = totalPages.toString(), color = Color.Transparent)
                         }
-
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val sliderDragged by interactionSource.collectIsDraggedAsState()
-                        LaunchedEffect(currentPage) {
-                            if (sliderDragged) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                        }
-                        Slider(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 8.dp),
-                            value = currentPage,
-                            valueRange = 1..totalPages,
-                            onValueChange = f@{
-                                if (it == currentPage) return@f
-                                onPageIndexChange(it - 1)
-                            },
-                            interactionSource = interactionSource,
-                        )
-
-                        Text(
-                            text = totalPages.toString(),
-                            // KMK -->
-                            color = textColor,
-                            // KMK <--
-                        )
                     }
                 }
             } else {
