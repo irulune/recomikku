@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -20,14 +22,29 @@ internal fun LazyLibraryGrid(
     contentPadding: PaddingValues,
     content: LazyGridScope.() -> Unit,
 ) {
-    FastScrollLazyVerticalGrid(
-        columns = if (columns == 0) GridCells.Adaptive(128.dp) else GridCells.Fixed(columns),
-        modifier = modifier,
-        contentPadding = contentPadding + PaddingValues(8.dp),
-        verticalArrangement = Arrangement.spacedBy(CommonMangaItemDefaults.GridVerticalSpacer),
-        horizontalArrangement = Arrangement.spacedBy(CommonMangaItemDefaults.GridHorizontalSpacer),
-        content = content,
-    )
+    // KMK -->
+    // Rounder covers and selection outline, in the library only
+    MaterialTheme(
+        shapes = MaterialTheme.shapes.copy(
+            extraSmall = RoundedCornerShape(12.dp),
+            small = RoundedCornerShape(16.dp),
+        ),
+    ) {
+        // KMK <--
+        FastScrollLazyVerticalGrid(
+            columns = if (columns == 0) GridCells.Adaptive(128.dp) else GridCells.Fixed(columns),
+            modifier = modifier,
+            // KMK -->
+            // 12dp here plus each item's 4dp makes a 16dp screen margin
+            contentPadding = contentPadding + PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            // KMK <--
+            // KMK -->
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            // KMK <--
+            horizontalArrangement = Arrangement.spacedBy(CommonMangaItemDefaults.GridHorizontalSpacer),
+            content = content,
+        )
+    }
 }
 
 // KMK -->
