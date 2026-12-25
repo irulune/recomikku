@@ -28,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
@@ -63,6 +62,7 @@ import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
+import tachiyomi.presentation.core.components.material.IosSwitch
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -388,7 +388,7 @@ private fun DetailsHeader(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Switch(
+                    IosSwitch(
                         checked = extIncognitoMode,
                         onCheckedChange = onExtIncognitoChange,
                         modifier = Modifier.padding(start = TrailingWidgetBuffer),
@@ -472,7 +472,7 @@ private fun SourceSwitchPreference(
                     }
                 }
 
-                Switch(
+                IosSwitch(
                     checked = source.enabled,
                     onCheckedChange = null,
                     modifier = Modifier.padding(start = TrailingWidgetBuffer),

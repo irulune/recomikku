@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +37,8 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -68,6 +71,8 @@ import tachiyomi.presentation.core.util.secondaryItemAlpha
 import tachiyomi.presentation.core.util.showSoftKeyboard
 
 const val SEARCH_DEBOUNCE_MILLIS = 250L
+
+private val LocalCenteredTitle = compositionLocalOf { false }
 
 @Composable
 fun AppBar(
@@ -143,43 +148,59 @@ fun AppBar(
     Column(
         modifier = modifier,
     ) {
-        TopAppBar(
-            navigationIcon = {
-                if (isActionMode) {
-                    IconButton(onClick = onCancelActionMode) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = stringResource(MR.strings.action_cancel),
-                        )
-                    }
-                } else {
-                    // KMK -->
-                    Row {
-                        // KMK <--
-                        navigateUp?.let {
-                            IconButton(onClick = it) {
-                                UpIcon(navigationIcon = navigationIcon)
-                            }
-                        }
-                        // KMK -->
-                        goHome?.let {
-                            IconButton(onClick = { it.invoke() }) {
-                                UpIcon(navigationIcon = Icons.Filled.Home)
-                            }
-                        }
-                        // KMK <--
-                    }
+        // Pushed screens get a centered inline title, root tabs a large leading one
+        val centered = navigateUp != null && !isActionMode
+        val navigation: @Composable () -> Unit = {
+            if (isActionMode) {
+                IconButton(onClick = onCancelActionMode) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = stringResource(MR.strings.action_cancel),
+                    )
                 }
-            },
-            title = titleContent,
-            actions = actions,
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = backgroundColor ?: MaterialTheme.colorScheme.surfaceColorAtElevation(
-                    elevation = if (isActionMode) 3.dp else 0.dp,
-                ),
+            } else {
+                // KMK -->
+                Row {
+                    // KMK <--
+                    navigateUp?.let {
+                        IconButton(onClick = it) {
+                            UpIcon(navigationIcon = navigationIcon)
+                        }
+                    }
+                    // KMK -->
+                    goHome?.let {
+                        IconButton(onClick = { it.invoke() }) {
+                            UpIcon(navigationIcon = Icons.Filled.Home)
+                        }
+                    }
+                    // KMK <--
+                }
+            }
+        }
+        val colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = backgroundColor ?: MaterialTheme.colorScheme.surfaceColorAtElevation(
+                elevation = if (isActionMode) 3.dp else 0.dp,
             ),
-            scrollBehavior = scrollBehavior,
         )
+        CompositionLocalProvider(LocalCenteredTitle provides centered) {
+            if (centered) {
+                CenterAlignedTopAppBar(
+                    navigationIcon = navigation,
+                    title = titleContent,
+                    actions = actions,
+                    colors = colors,
+                    scrollBehavior = scrollBehavior,
+                )
+            } else {
+                TopAppBar(
+                    navigationIcon = navigation,
+                    title = titleContent,
+                    actions = actions,
+                    colors = colors,
+                    scrollBehavior = scrollBehavior,
+                )
+            }
+        }
     }
 }
 
@@ -189,16 +210,20 @@ fun AppBarTitle(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
 ) {
-    Column(modifier = modifier) {
+    val centered = LocalCenteredTitle.current
+    Column(
+        modifier = modifier,
+        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+    ) {
         title?.let {
             Text(
                 text = it,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = if (subtitle == null) {
-                    MaterialTheme.typography.headlineMedium
-                } else {
-                    MaterialTheme.typography.titleLarge
+                style = when {
+                    centered -> MaterialTheme.typography.titleMedium
+                    subtitle == null -> MaterialTheme.typography.headlineMedium
+                    else -> MaterialTheme.typography.titleLarge
                 },
             )
         }

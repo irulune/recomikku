@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,6 +38,11 @@ import eu.kanade.presentation.more.settings.LocalPreferenceHighlighted
 import eu.kanade.presentation.more.settings.LocalPreferenceMinHeight
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
+
+/** Where a row sits in its inset group. A lone row is both first and last. */
+internal data class PreferencePosition(val first: Boolean = true, val last: Boolean = true)
+
+internal val LocalPreferencePosition = compositionLocalOf { PreferencePosition() }
 
 @Composable
 internal fun BasePreferenceWidget(
@@ -47,11 +55,20 @@ internal fun BasePreferenceWidget(
 ) {
     val highlighted = LocalPreferenceHighlighted.current
     val minHeight = LocalPreferenceMinHeight.current
+    val position = LocalPreferencePosition.current
+    val top = if (position.first) 22.dp else 0.dp
+    val bottom = if (position.last) 22.dp else 0.dp
+    val separator = MaterialTheme.colorScheme.outlineVariant
     Row(
         modifier = modifier
-            .padding(horizontal = 12.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .padding(horizontal = 16.dp)
+            .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
             .background(MaterialTheme.colorScheme.surfaceContainer)
+            .drawBehind {
+                if (!position.first) {
+                    drawLine(separator, Offset(16.dp.toPx(), 0f), Offset(size.width, 0f), 0.5.dp.toPx())
+                }
+            }
             .highlightBackground(highlighted)
             .sizeIn(minHeight = minHeight)
             .clickable(enabled = onClick != null, onClick = { onClick?.invoke() })
@@ -75,7 +92,7 @@ internal fun BasePreferenceWidget(
                     text = title,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 2,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.bodyLarge,
                     fontSize = TitleFontSize,
                 )
             }

@@ -21,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -42,6 +41,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import tachiyomi.i18n.sy.SYMR
+import tachiyomi.presentation.core.components.material.IosSwitch
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -109,7 +109,7 @@ fun ExhUtils(
                             Modifier.weight(1f),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Switch(
+                            IosSwitch(
                                 checked = isAutoScroll,
                                 onCheckedChange = null,
                                 enabled = isAutoScrollEnabled,
