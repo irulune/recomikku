@@ -153,21 +153,21 @@ class Kavita(id: Long) : BaseTracker(id, "Kavita"), EnhancedTracker {
             // KMK <--
 
             // KMK -->
-            val attemptsBefore = tokenAttempts[id - 1]
-            val token = synchronized(tokenLocks[id - 1]) {
+            val attemptsBefore = tokenAttempts[index]
+            val token = synchronized(tokenLocks[index]) {
                 val fetched = oauth.getToken(prefApiUrl)
                 when {
                     // A request that waited here finds the token the one before it fetched
                     !fetched.isNullOrEmpty() -> fetched
                     // Another request tried while this one waited and got no token (e.g. timed out): don't try again
                     // right away, or every waiting request would wait for its own attempt in turn
-                    tokenAttempts[id - 1] != attemptsBefore -> null
+                    tokenAttempts[index] != attemptsBefore -> null
                     else -> try {
                         api.getNewToken(apiUrl = prefApiUrl, apiKey = prefApiKey)?.also { newToken ->
                             if (newToken.isNotEmpty()) authentication.set(prefApiUrl, newToken)
                         }
                     } finally {
-                        tokenAttempts.incrementAndGet(id - 1)
+                        tokenAttempts.incrementAndGet(index)
                     }
                 }
             }
