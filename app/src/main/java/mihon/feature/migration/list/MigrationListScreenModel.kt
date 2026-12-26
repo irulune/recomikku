@@ -351,7 +351,9 @@ class MigrationListScreenModel(
                             )
                         }
                     } catch (e: Exception) {
-                        if (e is CancellationException) throw e
+                        // KMK -->
+                        currentCoroutineContext().ensureActive()
+                        // KMK <--
                         logcat(LogPriority.WARN, throwable = e)
                     }
                     mutableState.update {

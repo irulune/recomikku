@@ -120,6 +120,7 @@ import tachiyomi.domain.manga.model.CustomMangaInfo
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.applyFilter
+import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
@@ -187,16 +188,41 @@ class LibraryScreenModel(
         screenModelScope.launchIO {
             getHistory.subscribe(
                 query = "",
-                unfinishedManga = true,
+                unfinishedManga = null,
                 unfinishedChapter = null,
-                nonLibraryEntries = false,
+                nonLibraryEntries = null,
             )
                 .map { history ->
-                    history.take(RESUME_CANDIDATES).firstNotNullOfOrNull { entry ->
-                        getNextChapters.await(entry.mangaId, entry.chapterId, onlyUnread = false)
-                            .firstOrNull()
-                            ?.let { ResumeReading(entry, it) }
+                    val library = getLibraryManga.await()
+                    val libraryById = library.associateBy { it.manga.id }
+                    val childToMerged = buildMap {
+                        library.filter { it.manga.source == MERGED_SOURCE_ID }.forEach { merged ->
+                            getMergedMangaById.await(merged.manga.id).forEach { child ->
+                                putIfAbsent(child.id, merged)
+                            }
+                        }
                     }
+                    history.asSequence()
+                        .mapNotNull { entry ->
+                            val direct = libraryById[entry.mangaId]
+                            if (direct != null) {
+                                if (direct.unreadCount > 0) entry to entry.mangaId else null
+                            } else {
+                                val merged = childToMerged[entry.mangaId] ?: return@mapNotNull null
+                                if (merged.unreadCount <= 0) return@mapNotNull null
+                                entry.copy(
+                                    mangaId = merged.manga.id,
+                                    ogTitle = merged.manga.ogTitle,
+                                    coverData = merged.manga.asMangaCover(),
+                                ) to entry.mangaId
+                            }
+                        }
+                        .take(RESUME_CANDIDATES)
+                        .firstNotNullOfOrNull { (displayEntry, chapterOwnerId) ->
+                            getNextChapters.await(chapterOwnerId, displayEntry.chapterId, onlyUnread = false)
+                                .firstOrNull()
+                                ?.let { ResumeReading(displayEntry, it) }
+                        }
                 }
                 .distinctUntilChanged()
                 .collectLatest { resume -> mutableState.update { it.copy(resume = resume) } }
