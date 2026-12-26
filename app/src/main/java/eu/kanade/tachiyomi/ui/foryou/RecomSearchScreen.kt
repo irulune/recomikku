@@ -73,6 +73,8 @@ import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
@@ -83,6 +85,7 @@ import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.i18n.kmk.KMR
@@ -92,7 +95,116 @@ import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
+// KMK -->
+private const val EXPLORE_CACHE_TTL_MS = 30L * 24 * 60 * 60 * 1000L
+private const val EXPLORE_COVERS_PREF = "recom_explore_genre_covers_v1"
+private const val EXPLORE_RESULTS_PREF = "recom_explore_results_v1"
+private const val EXPLORE_RESULTS_MAX_ENTRIES = 40
+
+private val exploreJson = Json { ignoreUnknownKeys = true }
+
+@Serializable
 private data class Found(val id: String, val title: String, val cover: String)
+
+@Serializable
+private data class CachedGenreCovers(
+    val ts: Long,
+    val items: Map<String, GenreCover>,
+)
+
+@Serializable
+private data class CachedSearchPage(
+    val ts: Long,
+    val more: Boolean,
+    val items: List<Found>,
+)
+
+private object ExploreCache {
+    private var coversMem: CachedGenreCovers? = null
+    private var resultsMem: MutableMap<String, CachedSearchPage>? = null
+
+    private fun coversPref() = Injekt.get<PreferenceStore>().getString(EXPLORE_COVERS_PREF, "")
+    private fun resultsPref() = Injekt.get<PreferenceStore>().getString(EXPLORE_RESULTS_PREF, "")
+
+    fun key(
+        text: String,
+        genre: String?,
+        origin: String?,
+        status: String?,
+        sort: String,
+        page: Int,
+    ): String = "${text.trim().lowercase()}|${genre.orEmpty()}|${origin.orEmpty()}|${status.orEmpty()}|$sort|$page"
+
+    fun getCovers(): Map<String, GenreCover>? = synchronized(this) {
+        if (coversMem == null) {
+            val raw = runCatching { coversPref().get() }.getOrDefault("")
+            if (raw.isNotBlank()) {
+                coversMem = runCatching { exploreJson.decodeFromString<CachedGenreCovers>(raw) }.getOrNull()
+            }
+        }
+        val cached = coversMem ?: return null
+        if (cached.items.isEmpty() || System.currentTimeMillis() - cached.ts >= EXPLORE_CACHE_TTL_MS) {
+            coversMem = null
+            runCatching { coversPref().delete() }
+            return null
+        }
+        cached.items
+    }
+
+    fun putCovers(items: Map<String, GenreCover>) = synchronized(this) {
+        val entry = CachedGenreCovers(System.currentTimeMillis(), items)
+        coversMem = entry
+        runCatching { coversPref().set(exploreJson.encodeToString(entry)) }
+    }
+
+    private fun ensureResultsLoaded(): MutableMap<String, CachedSearchPage> {
+        resultsMem?.let { return it }
+        val raw = runCatching { resultsPref().get() }.getOrDefault("")
+        val map = if (raw.isNotBlank()) {
+            runCatching {
+                exploreJson.decodeFromString<Map<String, CachedSearchPage>>(raw).toMutableMap()
+            }.getOrDefault(mutableMapOf())
+        } else {
+            mutableMapOf()
+        }
+        resultsMem = map
+        return map
+    }
+
+    fun getPage(key: String): Pair<List<Found>, Boolean>? = synchronized(this) {
+        val map = ensureResultsLoaded()
+        val entry = map[key] ?: return null
+        if (System.currentTimeMillis() - entry.ts >= EXPLORE_CACHE_TTL_MS) {
+            map.remove(key)
+            runCatching { resultsPref().set(exploreJson.encodeToString(map.toMap())) }
+            return null
+        }
+        entry.items to entry.more
+    }
+
+    fun putPage(key: String, items: List<Found>, more: Boolean) = synchronized(this) {
+        val map = ensureResultsLoaded()
+        val now = System.currentTimeMillis()
+        map[key] = CachedSearchPage(now, more, items)
+        val pruned = map.entries
+            .filter { now - it.value.ts < EXPLORE_CACHE_TTL_MS }
+            .sortedByDescending { it.value.ts }
+            .take(EXPLORE_RESULTS_MAX_ENTRIES)
+            .associate { it.key to it.value }
+        resultsMem = pruned.toMutableMap()
+        runCatching { resultsPref().set(exploreJson.encodeToString(pruned)) }
+    }
+
+    fun clearAll() = synchronized(this) {
+        coversMem = null
+        resultsMem = mutableMapOf()
+        runCatching {
+            coversPref().delete()
+            resultsPref().delete()
+        }
+    }
+}
+// KMK <--
 
 private val genres = listOf(
     "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror", "Mystery",
@@ -150,10 +262,10 @@ private suspend fun search(
 }
 
 // KMK -->
+@Serializable
 private data class GenreCover(val cover: String, val color: Int)
 
 private const val DEFAULT_TINT = 0xFF8F86D8.toInt()
-private var cachedCovers = emptyMap<String, GenreCover>()
 
 /** The most popular cover of each genre, all different, in one request like the website. */
 private suspend fun genreCovers(): Map<String, GenreCover> = withIOContext {
@@ -245,18 +357,23 @@ internal fun RecomSearchContent(navigateUp: (() -> Unit)?) {
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     // KMK -->
-    var covers by remember { mutableStateOf(cachedCovers) }
+    var covers by remember { mutableStateOf(ExploreCache.getCovers().orEmpty()) }
+    var coversRefreshTick by remember { mutableIntStateOf(0) }
+    var forceReload by remember { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
     val browsing = text.isBlank() && genre == null && origin == null && status == null &&
         (sort == null || sort == "TRENDING_DESC")
     val genreColumns = if (tablet) 4 else 2
     val skeletonColumns = if (tablet) 5 else 3
 
-    LaunchedEffect(Unit) {
-        if (covers.isEmpty()) {
-            runCatching { genreCovers() }.onSuccess {
-                cachedCovers = it
-                covers = it
+    LaunchedEffect(coversRefreshTick) {
+        val cached = if (coversRefreshTick == 0) ExploreCache.getCovers() else null
+        if (cached != null) {
+            covers = cached
+        } else {
+            runCatching { genreCovers() }.onSuccess { fresh ->
+                ExploreCache.putCovers(fresh)
+                covers = fresh
             }
         }
     }
@@ -281,11 +398,27 @@ internal fun RecomSearchContent(navigateUp: (() -> Unit)?) {
     // KMK <--
 
     LaunchedEffect(text, genre, origin, status, sort, page, retryTick) {
+        val effectiveSort = sort ?: "TRENDING_DESC"
+        val cacheKey = ExploreCache.key(text, genre, origin, status, effectiveSort, page)
+        val shouldBypass = forceReload
+        if (shouldBypass) forceReload = false
+
+        val cached = if (!shouldBypass) ExploreCache.getPage(cacheKey) else null
+        if (cached != null) {
+            val (items, next) = cached
+            results = if (page == 1) items else (results + items).distinctBy(Found::id)
+            more = next
+            failed = false
+            loading = false
+            return@LaunchedEffect
+        }
+
         loading = true
         failed = false
-        if (page == 1 && retryTick == 0) delay(300)
-        runCatching { search(text, genre, origin, status, sort ?: "TRENDING_DESC", page) }
+        if (page == 1 && retryTick == 0 && !shouldBypass) delay(300)
+        runCatching { search(text, genre, origin, status, effectiveSort, page) }
             .onSuccess { (items, next) ->
+                ExploreCache.putPage(cacheKey, items, next)
                 results = if (page == 1) items else (results + items).distinctBy(Found::id)
                 more = next
             }
@@ -312,6 +445,9 @@ internal fun RecomSearchContent(navigateUp: (() -> Unit)?) {
             refreshing = loading && results.isNotEmpty() && page == 1,
             enabled = !loading,
             onRefresh = {
+                ExploreCache.clearAll()
+                forceReload = true
+                coversRefreshTick++
                 page = 1
                 retryTick++
             },
