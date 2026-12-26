@@ -48,7 +48,7 @@ To generate recommendations, the app sends:
 ### 3.2 When signed in to a Recom account
 When you sign in or create an account in Recomikku:
 - **Authentication:** Your email and password are sent over HTTPS directly to Supabase Auth (`https://tctufwyzazypjzwwioip.supabase.co/auth/v1/*`) to create or verify your account. Recomikku stores only the session cookie/token, not your password.
-- **Automatic launch sync (library & history):** At each app launch (and when you tap **Sync library & history** on the native Profile screen), Recomikku pushes your non-incognito library titles (including favorited titles with 0 chapters read) and reading history to `https://getrecom.vercel.app`, including:
+- **Automatic launch & update sync (library, history & updates):** At each app launch, when a library update finds new chapters, and when you tap **Sync library & history** on the native Profile screen, Recomikku pushes your non-incognito library titles (including favorited titles with 0 chapters read), reading history, and recently updated series (last 30 days) to `https://getrecom.vercel.app`, including:
   - Series title and AniList ID (if tracked)
   - Latest chapter number and completion status
   - Per-chapter progress (chapter number, finished flag, last page read)

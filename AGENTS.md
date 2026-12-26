@@ -177,7 +177,7 @@ All Recomikku-specific screens, Recom/Supabase integration, and shared UI live p
 | `RecomMetadata.kt` | AniList GraphQL metadata/banner/extraLarge cover fetcher with a persistent 30-day `PreferenceStore` cache (`recom_metadata_cache_v2`). |
 | `RecomUi.kt` | Shared motion/UI primitives (`rememberMotionEnabled`, `Modifier.pressable`, `rememberShimmerBrush`, `ShimmerBox`, `PosterGridSkeleton`, `RecomEmptyState`). Avoid duplicating these helpers in sibling files. |
 | `RecomAccount.kt` | `RecomAuth` (Supabase auth + `hasSession()` CookieManager check + `profile()`), `LoginScreen`, `CloudLibraryScreen`, `ProfileData`. |
-| `RecomSync.kt` | `RecomSync.launchSync()` (runs once per launch from `MainActivity.onCreate` and `ForYouTab`), pushes all library titles including unstarted favorites (`allowEmpty = true`) plus all non-incognito reading history (`GetHistory` + `GetManga`), persists `recom_last_sync_at`, and exposes `forceSyncAll()`. |
+| `RecomSync.kt` | `RecomSync.launchSync()` (runs once per launch from `MainActivity.onCreate` and `ForYouTab`) + `pushUpdates()` (called from `LibraryUpdateJob`), pushing all library titles including unstarted favorites (`allowEmpty = true`), reading history (`GetHistory` + `GetManga`), and recent updates (`GetUpdates`), persisting `recom_last_sync_at`, and exposing `forceSyncAll()`. |
 | `RecomImport.kt` | Imports exact-match titles from Recom cloud library into local sources (`recom_imported_titles`). |
 | `RecomRating.kt` | Responsive `1–10` rating bar using `FlowRow` so narrow panes wrap instead of clipping. |
 | `RecomProfileScreen.kt` | Native Compose Profile screen replacing the `/profile` WebView: real Supabase stats, manual full sync button, taste chips, recently read rail, and shortcuts. |

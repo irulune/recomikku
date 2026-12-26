@@ -348,4 +348,13 @@
     <string name="recom_profile_open_web">Open on web</string>
     <string name="recom_profile_signed_out_desc">Sign in to back up your library and reading history to Recom cloud.</string>
     <string name="recom_profile_edit_taste">Edit taste</string>
+    <string name="recom_more_section_reading">Reading &amp; activity</string>
+    <string name="recom_more_section_library">Library &amp; data</string>
+    <string name="recom_more_section_app">App</string>
+    <string name="recom_more_account_subtitle">Library, history &amp; updates sync automatically</string>
+    <string name="recom_more_sync_short">Sync</string>
+    <string name="recom_settings_section_personalize">Personalize</string>
+    <string name="recom_settings_section_reading">Reading &amp; library</string>
+    <string name="recom_settings_section_services">Services &amp; sources</string>
+    <string name="recom_settings_section_system">Data &amp; system</string>
 </resources>
