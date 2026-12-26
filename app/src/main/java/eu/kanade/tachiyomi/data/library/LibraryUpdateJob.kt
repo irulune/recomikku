@@ -521,6 +521,11 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
 
         if (newUpdates.isNotEmpty()) {
             notifier.showUpdateNotifications(newUpdates)
+            // KMK -->
+            runCatching {
+                eu.kanade.tachiyomi.ui.foryou.RecomSync.pushUpdates(newUpdates.map { it.first })
+            }
+            // KMK <--
             if (hasDownloads.load()) {
                 downloadManager.startDownloads()
             }

@@ -29,6 +29,7 @@ import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.track.interactor.GetTracks
+import tachiyomi.domain.updates.interactor.GetUpdates
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.concurrent.ConcurrentHashMap
@@ -66,6 +67,8 @@ object RecomSync {
         Injekt.get<PreferenceStore>().getLong(LAST_SYNC_PREF, 0L).set(System.currentTimeMillis())
     }
 
+    fun isSignedIn(): Boolean = signedIn()
+
     private fun signedIn(): Boolean {
         // KMK -->
         moveRecomSession()
@@ -76,7 +79,7 @@ object RecomSync {
             .any { it.name.startsWith("sb-") && "auth-token" in it.name }
     }
 
-    /** Runs once per app launch: pushes full library + reading history, and imports any cloud titles. */
+    /** Runs once per app launch: pushes full library + reading history + updates, and imports any cloud titles. */
     fun launchSync() {
         if (launched) return
         launched = true
@@ -97,8 +100,17 @@ object RecomSync {
         }
     }
 
+    /** Automatically syncs manga that received new chapter updates during a library update. */
+    suspend fun pushUpdates(mangas: List<Manga>) = withIOContext {
+        if (mangas.isEmpty() || !signedIn()) return@withIOContext
+        runCatching {
+            val items = mangas.distinctBy { it.id }.mapNotNull { progress(it, justRead = null, allowEmpty = true) }
+            send(items)
+        }
+    }
+
     /**
-     * Pushes all library titles and reading history entries to Recom/Supabase.
+     * Pushes all library titles, reading history entries, and recent updates to Recom/Supabase.
      * Returns the count of items pushed, or null if signed out.
      */
     suspend fun pushLibrary(includeAll: Boolean = true): Int? = withIOContext {
@@ -111,13 +123,18 @@ object RecomSync {
                 unfinishedChapter = null,
                 nonLibraryEntries = null,
             ).firstOrNull().orEmpty()
+            val getUpdates = Injekt.get<GetUpdates>()
+            val after = System.currentTimeMillis() - (30L * 24 * 60 * 60 * 1000L)
+            val updateIds = (
+                getUpdates.await(read = false, after = after) +
+                    getUpdates.await(read = true, after = after)
+                ).map { it.mangaId }
             val getManga = Injekt.get<GetManga>()
-            val historyMangas = historyRows
-                .map { it.mangaId }
+            val extraMangas = (historyRows.map { it.mangaId } + updateIds)
                 .distinct()
                 .mapNotNull { id -> getManga.await(id) }
 
-            val allMangas = (library + historyMangas).distinctBy { it.id }
+            val allMangas = (library + extraMangas).distinctBy { it.id }
             val items = allMangas.mapNotNull { progress(it, justRead = null, allowEmpty = includeAll) }
             send(items)
             if (items.isNotEmpty()) markSynced()
@@ -125,7 +142,7 @@ object RecomSync {
         }.getOrNull()
     }
 
-    /** Clears local dedupe cache and forces a full library + history upload immediately. */
+    /** Clears local dedupe cache and forces a full library + history + updates upload immediately. */
     suspend fun forceSyncAll(): Int? = withIOContext {
         forgetSent()
         pushLibrary(includeAll = true)
