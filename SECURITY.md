@@ -16,7 +16,7 @@ Only the **latest release** built from `master` receives security fixes and upda
 **Please do NOT open a public GitHub issue for active security vulnerabilities, auth bypasses, exposed secrets, or exploits.**
 
 Instead, please report security issues privately using **GitHub Private Vulnerability Reporting** (Security Advisories):
-- [`https://github.com/irulune/recomikku/security/advisories/new`](https://github.com/irulune/recomikku/security/advisories/new)
+- [`https://github.com/recomik/recomikku/security/advisories/new`](https://github.com/recomik/recomikku/security/advisories/new)
 
 *(If private vulnerability reporting is not enabled in repository settings, open a minimal issue requesting a private contact method without including exploit details, secrets, or user data.)*
 

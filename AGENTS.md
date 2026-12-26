@@ -1,6 +1,6 @@
 # Recomikku – AI Agent Guide
 
-Recomikku (`irulune/recomikku`) is an unofficial Android manga reader fork of **Komikku** (itself forked from **Mihon** + **TachiyomiSY**) with built-in **Recom** recommendations, cloud sync, native Profile, and a cinematic UI. `applicationId`: `app.recomikku` (debug: `app.recomikku.dev`, preview/beta: `app.recomikku.beta`).
+Recomikku (`recomik/recomikku`) is an unofficial Android manga reader fork of **Komikku** (itself forked from **Mihon** + **TachiyomiSY**) with built-in **Recom** recommendations, cloud sync, native Profile, and a cinematic UI. `applicationId`: `app.recomikku` (debug: `app.recomikku.dev`, preview/beta: `app.recomikku.beta`).
 
 Features: everything in Komikku (configurable reader, downloads/offline reading, trackers, recommendations, metadata editing, library categories/tags/filters, multi-source browsing) plus Recomikku's `For you` / `Explore` discovery, guided onboarding with a Sources step, Sources & extensions in Settings, native Profile, launch library/history Supabase sync, revamped reader overlay, responsive `MangaHero` & `RecomRating`, and a floating tablet capsule navigation dock.
 

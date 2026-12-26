@@ -2,7 +2,7 @@
 
 **Effective date:** December 25, 2026
 **Last updated:** December 25, 2026
-**Application:** Recomikku (`app.recomikku`, source at [`irulune/recomikku`](https://github.com/irulune/recomikku))
+**Application:** Recomikku (`app.recomikku`, source at [`recomik/recomikku`](https://github.com/recomik/recomikku))
 
 This Privacy Policy explains what information Recomikku collects, stores, transmits, and shares when you use the Android app and its optional Recom integration.
 
@@ -79,7 +79,7 @@ If you install extensions, configure external trackers, enable WebDAV/sync, or o
 
 - **Extensions / Sources:** Network requests (such as IP address, headers, cookies, and search queries) are sent directly to the third-party sites accessed by extensions **you** choose to install. Recomikku does not operate or control those sites.
 - **Trackers:** MyAnimeList, AniList, Kitsu, MangaUpdates, Bangumi, Shikimori, MangaDex, Kavita, Komga, and Suwayomi receive only the data you authorize when linking those accounts.
-- **GitHub (App Updater):** When update checking is enabled (`-Penable-updater`), the app checks GitHub Releases (`https://api.github.com/repos/irulune/recomikku/releases`) for newer versions. GitHub may log standard request metadata (e.g., IP address and user-agent) under the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement).
+- **GitHub (App Updater):** When update checking is enabled (`-Penable-updater`), the app checks GitHub Releases (`https://api.github.com/repos/recomik/recomikku/releases`) for newer versions. GitHub may log standard request metadata (e.g., IP address and user-agent) under the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement).
 
 ---
 
@@ -107,7 +107,7 @@ Recomikku requests only Android permissions required for reader, downloader, upd
 
 - **Local data:** You can export backups, clear history/cache, or delete all local data anytime via **Android Settings → Apps → Recomikku → Clear storage** or by uninstalling the app.
 - **Signing out:** Signing out in the Profile screen removes the active session cookie from the app and stops future cloud sync from that device.
-- **Cloud account / data deletion (GDPR / CCPA rights):** Depending on your jurisdiction, you may have rights to access, export, correct, or delete personal data associated with your Recom account. You can manage your account on [getrecom.vercel.app](https://getrecom.vercel.app) or submit a request via [GitHub Issues](https://github.com/irulune/recomikku/issues) (do not post passwords or private tokens publicly).
+- **Cloud account / data deletion (GDPR / CCPA rights):** Depending on your jurisdiction, you may have rights to access, export, correct, or delete personal data associated with your Recom account. You can manage your account on [getrecom.vercel.app](https://getrecom.vercel.app) or submit a request via [GitHub Issues](https://github.com/recomik/recomikku/issues) (do not post passwords or private tokens publicly).
 
 ---
 
@@ -131,4 +131,4 @@ We may update this Privacy Policy as features evolve. Material changes will be c
 
 ## 12. Contact
 
-For privacy questions or data requests regarding Recomikku, please open an issue at [`https://github.com/irulune/recomikku/issues`](https://github.com/irulune/recomikku/issues). Never include passwords, session cookies, or private personal data in public issues.
+For privacy questions or data requests regarding Recomikku, please open an issue at [`https://github.com/recomik/recomikku/issues`](https://github.com/recomik/recomikku/issues). Never include passwords, session cookies, or private personal data in public issues.

@@ -47,4 +47,4 @@ Each external service is governed by its own terms of service and privacy policy
 
 ---
 
-If you believe an attribution is missing or inaccurate, please open an issue at [`https://github.com/irulune/recomikku/issues`](https://github.com/irulune/recomikku/issues).
+If you believe an attribution is missing or inaccurate, please open an issue at [`https://github.com/recomik/recomikku/issues`](https://github.com/recomik/recomikku/issues).
