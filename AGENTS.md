@@ -173,8 +173,8 @@ All Recomikku-specific screens, Recom/Supabase integration, and shared UI live p
 | `ForYouTab.kt` | Default home tab: rotating billboard, numbered shelf, recommendations, top-bar scrim with tablet hero clearance (`top = 84.dp`). Routes `/profile` to `RecomProfileScreen()`. |
 | `ExploreTab.kt` | Search & discovery tab (Browse/Sources moved to `SettingsScreen.Destination.Browse`). |
 | `RecomDiscoverScreen.kt` / `RecomDiscoverScreenModel.kt` | Swipe/card discovery flow with shimmer loading and AniList metadata. |
-| `RecomSearchScreen.kt` | In-app search backed by AniList GraphQL (`https://graphql.anilist.co`). |
-| `RecomMetadata.kt` | AniList GraphQL metadata/banner/cover fetcher. |
+| `RecomSearchScreen.kt` | In-app search/Explore backed by AniList GraphQL (`https://graphql.anilist.co`) with 30-day persistent `ExploreCache` for genre cards & results (purged and replaced on pull-to-refresh). |
+| `RecomMetadata.kt` | AniList GraphQL metadata/banner/cover fetcher with a persistent 30-day `PreferenceStore` cache (`recom_metadata_cache_v1`). |
 | `RecomUi.kt` | Shared motion/UI primitives (`rememberMotionEnabled`, `Modifier.pressable`, `rememberShimmerBrush`, `ShimmerBox`, `PosterGridSkeleton`, `RecomEmptyState`). Avoid duplicating these helpers in sibling files. |
 | `RecomAccount.kt` | `RecomAuth` (Supabase auth + `hasSession()` CookieManager check + `profile()`), `LoginScreen`, `CloudLibraryScreen`, `ProfileData`. |
 | `RecomSync.kt` | `RecomSync.launchSync()` (runs once per launch from `MainActivity.onCreate` and `ForYouTab`), pushes all library titles including unstarted favorites (`allowEmpty = true`) plus all non-incognito reading history (`GetHistory` + `GetManga`), persists `recom_last_sync_at`, and exposes `forceSyncAll()`. |

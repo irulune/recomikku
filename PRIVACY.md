@@ -30,6 +30,7 @@ The following data is stored locally inside the app's private storage (SQLDeligh
 - Tracker links (e.g., AniList, MyAnimeList, Kitsu, MangaUpdates) and OAuth tokens
 - WebView data and Recom authentication session cookies (never your plaintext password)
 - Sync metadata such as `recom_last_sync_at` and previously imported title keys (`recom_imported_titles`)
+- Local 30-day caches for Explore genre cards, Explore results, and AniList title metadata (`recom_explore_genre_covers_v1`, `recom_explore_results_v1`, `recom_metadata_cache_v1`), cleared on pull-to-refresh (Explore) or when clearing app data
 
 Clearing app data or uninstalling Recomikku permanently removes local data from your device.
 
