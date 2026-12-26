@@ -15,15 +15,14 @@ Recomikku is an unofficial fork of [Komikku](https://github.com/komikku-app/komi
 ## What's different
 
 - **For you first**: the app opens on a cinematic screen with a rotating billboard, a numbered top shelf and more picks based on your library and taste. Tap a title to preview it and find it on your sources.
-- **Guided setup**: sign in or skip, pick the genres, art styles and tropes you like, then choose storage and permissions, with smooth spring animations.
-- **Recom account**: sign in or sign up with email in the app, or use AniList. Your cloud library and profile come with you.
-- **Website library in the app**: while signed in, titles from your Recom library are added to the app library when an installed source has an exact title match. Use Sync to app in Cloud library to run it again.
-- **Tablet layouts**: pages are centered or widened to suit large screens.
-- **Explore**: search built into the app.
-- **Reading sync**: while signed in, finished chapters update your Recom library and shape your picks. AniList-tracked titles match reliably; others need an exact title match. A series is marked completed when the source says it has ended and you have read the last chapter. Incognito reading is not sent.
-- **Recom look**: a new open-book icon, navy and gold dark theme, rounded covers and a simpler four-tab layout.
+- **Guided setup**: welcome, taste setup (genres, art styles, tropes), storage, permissions, and a dedicated **Sources & extensions** step with smooth animations.
+- **Sources in Settings**: browse/extension management lives under **Settings → Browse** while **Explore** keeps search and discovery fast.
+- **Native Profile & Recom account**: sign in or sign up in the app, view real account stats, taste chips, recently read titles, cloud library, and run manual full sync from the native Profile screen.
+- **Automatic launch sync**: while signed in, Recomikku syncs your library (including unstarted favorites) and non-incognito reading history to Recom/Supabase at app launch, and imports exact-match cloud titles when installed sources match.
+- **Tablet & reader polish**: floating rounded capsule navigation dock on tablets, width-aware `MangaHero` (`BoxWithConstraints`), wrapping `FlowRow` rating bar, skeleton loading, and a revamped reader overlay.
+- **Recom look**: open-book icon, navy and gold dark theme, rounded covers, dynamic release changelogs, and a simpler four-tab layout (`For you`, `Library`, `Explore`, `More`).
 
-Everything else comes from Komikku: sources through extensions, library categories, downloads, trackers, backups and a configurable reader. The app ships with no content.
+Everything else comes from Komikku: sources through extensions, library categories, downloads, trackers, backups and a configurable reader. The app ships with no content and no pre-installed third-party extensions.
 
 ## Install
 
@@ -34,7 +33,7 @@ Requires Android 8.0 or newer. If Android refuses to install an update over an o
 
 ## Privacy
 
-The For you tab sends your library's genres and AniList ids to getrecom.vercel.app. While signed in, the titles you have read and your latest chapter are sent too. If you sign in with email, the app sends your email and password to Recom's sign-in service (hosted on Supabase) and keeps the session cookie, not your password. The setup screen loads popular covers from AniList.
+The For you tab sends your library's genres and AniList IDs to `getrecom.vercel.app`. While signed in, Recomikku automatically syncs your library titles (including unstarted favorites), non-incognito reading history, chapter progress, and ratings to your Recom account (hosted on Supabase), and stores only session cookies locally (never your password). The setup, search, and metadata views load covers and info from AniList. Official CI releases build **without** `-Pinclude-telemetry`. Full details: [`PRIVACY.md`](./PRIVACY.md).
 
 ## Build
 
@@ -42,7 +41,17 @@ The For you tab sends your library's genres and AniList ids to getrecom.vercel.a
 ./gradlew assemblePreview
 ```
 
-APKs are written to `app/build/outputs/apk/preview/`. Every push to `master` publishes a release.
+APKs are written to `app/build/outputs/apk/preview/`. Every push to `master` publishes a release via `.github/workflows/recomikku.yml`.
+
+## Legal & Documentation
+
+- [`PRIVACY.md`](./PRIVACY.md) — Privacy Policy (data stored locally, Recom/Supabase sync, AniList, permissions)
+- [`TERMS.md`](./TERMS.md) — Terms of Use
+- [`LEGAL.md`](./LEGAL.md) — Legal Notice, no-content disclaimer, trademarks, warranties & liability limits
+- [`DMCA.md`](./DMCA.md) — Copyright & DMCA Takedown Notice
+- [`SECURITY.md`](./SECURITY.md) — Vulnerability disclosure policy
+- [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) — Open-source attributions & external service credits
+- [`LICENSE`](./LICENSE) — Apache License, Version 2.0
 
 ## AI disclosure
 

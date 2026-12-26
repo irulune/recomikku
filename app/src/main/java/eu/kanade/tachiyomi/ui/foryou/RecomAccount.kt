@@ -245,14 +245,18 @@ object RecomAuth {
 
     /** Popular covers for the onboarding backdrop. */
     suspend fun popularCovers(): List<String> = withIOContext {
-        val query = "{Page(perPage:30){media(type:MANGA,sort:POPULARITY_DESC,isAdult:false){coverImage{large}}}}"
+        val query = "{Page(perPage:30){media(type:MANGA,sort:POPULARITY_DESC,isAdult:false){coverImage{extraLarge large}}}}"
         val request = Request.Builder().url("https://graphql.anilist.co")
             .post(buildJsonObject { put("query", query) }.toString().toRequestBody("application/json".toMediaType()))
             .build()
         Injekt.get<NetworkHelper>().client.newCall(request).execute().use { response ->
             Json.parseToJsonElement(response.body.string()).jsonObject.getValue("data")
                 .jsonObject.getValue("Page").jsonObject.getValue("media").jsonArray
-                .map { it.jsonObject.getValue("coverImage").jsonObject.getValue("large").jsonPrimitive.content }
+                .map {
+                    val img = it.jsonObject.getValue("coverImage").jsonObject
+                    img["extraLarge"]?.jsonPrimitive?.content?.takeIf { url -> url != "null" }
+                        ?: img.getValue("large").jsonPrimitive.content
+                }
         }
     }
 

@@ -453,9 +453,9 @@ data object ForYouTab : Tab {
 }
 
 @Composable
-private fun Cover(pick: Pick, modifier: Modifier) {
+private fun Cover(pick: Pick, modifier: Modifier, url: String = pick.cover) {
     AsyncImage(
-        model = pick.cover,
+        model = url,
         contentDescription = pick.title,
         contentScale = ContentScale.Crop,
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
@@ -496,6 +496,8 @@ private fun Billboard(
     }
 
     val background = MaterialTheme.colorScheme.background
+    val onBackground = MaterialTheme.colorScheme.onBackground
+    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
     val primary = MaterialTheme.colorScheme.primary
     val onPrimary = MaterialTheme.colorScheme.onPrimary
 
@@ -506,6 +508,10 @@ private fun Billboard(
             LaunchedEffect(pick.id) {
                 if (meta == null) meta = RecomMetadata.get(pick.id)
             }
+            // KMK -->
+            val hdCover = meta?.extraLargeCover ?: pick.cover
+            val heroBackdrop = if (tablet) (meta?.banner ?: hdCover) else hdCover
+            // KMK <--
 
             Box(Modifier.fillMaxSize().clipToBounds().pressable { onSelect(pick) }) {
                 Cover(
@@ -516,6 +522,7 @@ private fun Billboard(
                         scaleX = s
                         scaleY = s
                     },
+                    url = heroBackdrop,
                 )
                 Box(
                     Modifier.matchParentSize().background(
@@ -527,9 +534,9 @@ private fun Billboard(
                             )
                         } else {
                             Brush.verticalGradient(
-                                0.0f to Color.Black.copy(alpha = 0.35f),
+                                0.0f to background.copy(alpha = 0.35f),
                                 0.35f to Color.Transparent,
-                                0.60f to background.copy(alpha = 0.78f),
+                                0.58f to background.copy(alpha = 0.86f),
                                 1.0f to background,
                             )
                         },
@@ -549,7 +556,8 @@ private fun Billboard(
                             .fillMaxHeight()
                             .aspectRatio(2f / 3f, matchHeightConstraintsFirst = true)
                             .clip(RoundedCornerShape(20.dp))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp)),
+                            .border(1.dp, outlineVariant, RoundedCornerShape(20.dp)),
+                        url = hdCover,
                     )
                 }
 
@@ -575,7 +583,7 @@ private fun Billboard(
                             )
                         }
                         meta?.originLabel?.let {
-                            Text(it, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.labelLarge)
+                            Text(it, color = onBackground.copy(alpha = 0.86f), style = MaterialTheme.typography.labelLarge)
                         }
                         meta?.score?.let { score ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -587,7 +595,7 @@ private fun Billboard(
                                 )
                                 Text(
                                     text = "${score / 10.0}",
-                                    color = Color.White,
+                                    color = onBackground,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -597,7 +605,7 @@ private fun Billboard(
 
                     Text(
                         pick.title,
-                        color = Color.White,
+                        color = onBackground,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = if (tablet) TextAlign.Start else TextAlign.Center,
@@ -608,7 +616,7 @@ private fun Billboard(
                     meta?.synopsis?.let { desc ->
                         Text(
                             text = desc,
-                            color = Color.White.copy(alpha = 0.80f),
+                            color = onBackground.copy(alpha = 0.78f),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = if (tablet) TextAlign.Start else TextAlign.Center,
@@ -635,8 +643,8 @@ private fun Billboard(
                             onClick = { onSelect(pick) },
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = Color.White.copy(alpha = 0.16f),
-                                contentColor = Color.White,
+                                containerColor = onBackground.copy(alpha = 0.12f),
+                                contentColor = onBackground,
                             ),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                         ) {
@@ -664,7 +672,7 @@ private fun Billboard(
                     Modifier
                         .size(width, 5.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.28f)),
+                        .background(onBackground.copy(alpha = 0.24f)),
                 ) {
                     if (active) {
                         Box(
