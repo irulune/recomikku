@@ -159,7 +159,15 @@ MIGRATION_VERSION_LINE_RE = re.compile(r"^override val version: Float =")
 # Inline fork markers (`/* SY --> */`, `// KMK <--` at a line's end), removed before comparing.
 INLINE_MARKER_RE = re.compile(r"\s*(?:/\*\s*(?:SY|EXH|KMK)\s*(?:-->|<--)?\s*\*/|//\s*(?:SY|EXH|KMK)\s*(?:-->|<--)\s*$)")
 # App names each fork puts in its strings ("… stored in Mihon"), compared as one.
-APP_NAME_RE = re.compile(r"\b(?:TachiyomiSY|Tachiyomi|Mihon|Komikku)")
+APP_NAME_RE = re.compile(r"\b(?:TachiyomiSY|Tachiyomi|Mihon|Komikku)\b")
+STRING_LITERAL_RE = re.compile(r'"(?:\\.|[^"\\])*"')
+
+
+def normalize_app_names(content: str, path: str) -> str:
+    """Normalize app names only in string resources and code string literals, leaving identifiers intact."""
+    if path.endswith(("strings.xml", "plurals.xml")):
+        return APP_NAME_RE.sub("<app>", content)
+    return STRING_LITERAL_RE.sub(lambda m: APP_NAME_RE.sub("<app>", m.group(0)), content)
 # Details text of a secondary row whose O came only from its primary original and whose change differs from it.
 COPY_DIFF_MARK = "differs from"
 # Details of a secondary row naming the primary commits it copies: "pick of mihon `abc`, `def` …".
@@ -387,7 +395,7 @@ def diff_lines(text: str) -> dict[str, Counter]:
             continue
         if line[:1] not in ("+", "-"):
             continue
-        content = APP_NAME_RE.sub("<app>", " ".join(INLINE_MARKER_RE.sub("", line[1:]).split()))
+        content = normalize_app_names(" ".join(INLINE_MARKER_RE.sub("", line[1:]).split()), path)
         if content and not TRIVIAL_DIFF_LINE_RE.match(content) and not (version_re and version_re.match(content)):
             files[path][(line[0], content)] += 1
     for lines in files.values():
@@ -1039,6 +1047,30 @@ def split_cells(line: str) -> list[str]:
     return [p.strip() for p in parts[1:-1]]
 
 
+from contextlib import contextmanager
+
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
+
+
+@contextmanager
+def log_lock(out: Path):
+    """Serialize read-modify-write operations on the cherry-pick log."""
+    if fcntl is None:
+        yield
+        return
+    lock_path = out.with_suffix(out.suffix + ".lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("a+", encoding="utf-8") as fh:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+
+
 def parse_rows(path: Path) -> list[tuple[int, Row]]:
     """Return (line_index, Row) for every commit row in an existing log file."""
     if not path.exists():
@@ -1170,8 +1202,26 @@ class Builder:
             paths = [WORKFLOW_PREFIX] if kind == "action" else ["gradle/", "*.gradle.kts", "*.gradle"]
             found = None
             if up and name:
-                out = git("log", "--reverse", "--format=%H", f"-G{name_pattern(name)}", up.ref, "--", *paths, cwd=self.root, check=False)
-                found = next(iter(out.split()), None)
+                patterns = [name_pattern(name)]
+                if not kind and ":" in name:
+                    grp, _, art = name.partition(":")
+                    eg = re.sub(r"([.^$*+?()\[\]{}|\\])", r"\\\1", grp)
+                    ea = re.sub(r"([.^$*+?()\[\]{}|\\])", r"\\\1", art)
+                    patterns.append(f'group *= *"{eg}".*name *= *"{ea}"')
+                    patterns.append(f'name *= *"{ea}".*group *= *"{eg}"')
+                candidates = []
+                for pat in patterns:
+                    out = git("log", "--reverse", "--format=%H", f"-G{pat}", up.ref, "--", *paths, cwd=self.root, check=False)
+                    hit = next(iter(out.split()), None)
+                    if hit:
+                        candidates.append(hit)
+                if candidates:
+                    if len(candidates) == 1:
+                        found = candidates[0]
+                    else:
+                        order_out = git("rev-list", "--reverse", up.ref, cwd=self.root, check=False).split()
+                        pos = {h: i for i, h in enumerate(order_out)}
+                        found = min(candidates, key=lambda h: pos.get(h, float("inf")))
             self._added_by[(repo, key)] = found
         return self._added_by[(repo, key)]
 
@@ -1639,269 +1689,271 @@ def cmd_update(root: Path, cfg: Config, args: argparse.Namespace) -> None:
     builder = Builder(root, cfg)
     entries = builder.build()
 
-    out = root / cfg.output
-    old_rows = {r.full: r for _, r in parse_rows(out)}
-    gh_to_up = {u.github.lower(): u for u in cfg.upstreams}
-    new_hashes = {e.commit.full for e in entries}
+    with log_lock(root / cfg.output):
+        out = root / cfg.output
+        old_rows = {r.full: r for _, r in parse_rows(out)}
+        gh_to_up = {u.github.lower(): u for u in cfg.upstreams}
+        new_hashes = {e.commit.full for e in entries}
 
-    # Rows dated before `since` (e.g. added by a one-off pass over older history) are kept as they are,
-    # at the end of the list. They are re-checked against the target branch like the generated rows.
-    pre_rows: dict[str, tuple[Row, Upstream]] = {}
-    gone_rows: list[Row] = []
-    for full, row in old_rows.items():
-        if full in new_hashes:
-            continue
-        up = gh_to_up.get(row.github.lower())
-        if not (up and git_ok("merge-base", "--is-ancestor", full, up.ref, cwd=root)):
-            gone_rows.append(row)
-        elif row.cells[3] < cfg.since:
-            pre_rows[full] = (row, up)
-        # else: still upstream but filtered out now (config change) -> drop
-    pre_entries: list[Entry] = []
-    if pre_rows:
-        log = git("log", "--no-walk=unsorted", f"--format={LOG_FORMAT}", *pre_rows, cwd=root)
-        for c in parse_log(log):
-            up = pre_rows[c.full][1]
-            c.repo = up.name
-            entry = Entry(c, up, "primary" if up is builder.primary else "own", c.full)
-            builder.members[entry.cluster].append(entry)
-            pre_entries.append(entry)
-    builder.row_status = {full: row.status for full, row in old_rows.items()}
-    builder.detect(entries + pre_entries, done={full for full, row in old_rows.items() if row.status == STATUS_DONE})
+        # Rows dated before `since` (e.g. added by a one-off pass over older history) are kept as they are,
+        # at the end of the list. They are re-checked against the target branch like the generated rows.
+        pre_rows: dict[str, tuple[Row, Upstream]] = {}
+        gone_rows: list[Row] = []
+        for full, row in old_rows.items():
+            if full in new_hashes:
+                continue
+            up = gh_to_up.get(row.github.lower())
+            if not (up and git_ok("merge-base", "--is-ancestor", full, up.ref, cwd=root)):
+                gone_rows.append(row)
+            elif row.cells[3] < cfg.since:
+                pre_rows[full] = (row, up)
+            # else: still upstream but filtered out now (config change) -> drop
+        pre_entries: list[Entry] = []
+        if pre_rows:
+            log = git("log", "--no-walk=unsorted", f"--format={LOG_FORMAT}", *pre_rows, cwd=root)
+            for c in parse_log(log):
+                up = pre_rows[c.full][1]
+                c.repo = up.name
+                entry = Entry(c, up, "primary" if up is builder.primary else "own", c.full)
+                builder.members[entry.cluster].append(entry)
+                pre_entries.append(entry)
+        builder.row_status = {full: row.status for full, row in old_rows.items()}
+        builder.detect(entries + pre_entries, done={full for full, row in old_rows.items() if row.status == STATUS_DONE})
 
-    rendered: list[tuple[Entry, list[str]]] = []  # (entry, cells) in list order
-    added = differing = 0
-    for e in entries:
-        c = e.commit
-        old = old_rows.get(c.full)
-        status, notes = e.status, ""
-        if old is None:
-            added += 1
-        else:
-            status, notes = carry_over(old.status, old.notes, e.status)
-        # A secondary commit about to be marked O only because the primary commit it copies is here: check that it
-        # makes the same change. Rows already O are kept, unless --recheck-copies asks to check those without Notes.
-        if status == STATUS_DONE and e.originals and c.full not in builder.direct:
-            kept = old is not None and old.status == STATUS_DONE
-            if not kept or (args.recheck_copies and not old.notes):
-                diff = copy_check(root, c.full, e.originals, builder.primary)
-                if diff:
-                    status = STATUS_MAYBE
-                    e.details.append(diff)
-                    differing += 1
-        rendered.append(
-            (
-                e,
-                [
-                    status,
-                    f"[{c.short}](https://github.com/{e.upstream.github}/commit/{c.full})",
-                    f"↳ {e.upstream.name}" if e.kind == "copy" else e.upstream.name,
-                    c.date,
-                    esc(c.subject),
-                    esc(c.author),
-                    esc("; ".join(e.details)),
-                    notes,
-                ],
-            ),
+        rendered: list[tuple[Entry, list[str]]] = []  # (entry, cells) in list order
+        added = differing = 0
+        for e in entries:
+            c = e.commit
+            old = old_rows.get(c.full)
+            status, notes = e.status, ""
+            if old is None:
+                added += 1
+            else:
+                status, notes = carry_over(old.status, old.notes, e.status)
+            # A secondary commit about to be marked O only because the primary commit it copies is here: check that it
+            # makes the same change. Rows already O are kept, unless --recheck-copies asks to check those without Notes.
+            if status == STATUS_DONE and e.originals and c.full not in builder.direct:
+                kept = old is not None and old.status == STATUS_DONE
+                if not kept or (args.recheck_copies and not old.notes):
+                    diff = copy_check(root, c.full, e.originals, builder.primary)
+                    if diff:
+                        status = STATUS_MAYBE
+                        e.details.append(diff)
+                        differing += 1
+            rendered.append(
+                (
+                    e,
+                    [
+                        status,
+                        f"[{c.short}](https://github.com/{e.upstream.github}/commit/{c.full})",
+                        f"↳ {e.upstream.name}" if e.kind == "copy" else e.upstream.name,
+                        c.date,
+                        esc(c.subject),
+                        esc(c.author),
+                        esc("; ".join(e.details)),
+                        notes,
+                    ],
+                ),
+            )
+
+        for e in pre_entries:
+            rendered.append((e, recheck_kept_row(pre_rows[e.commit.full][0].cells, e.status, e.details)))
+
+        # A copy that is not O / X of primary commits that are leaves its original and is placed like a secondary-only
+        # commit. Revert-chain flags only touch empty / '?' rows, so they can't change which commits are settled.
+        settled = {e.commit.full for e, cells in rendered if cells[0] in (STATUS_DONE, STATUS_SKIP)}
+        cells_of = {id(e): cells for e, cells in rendered}
+        arranged = builder.arrange(settled)
+        rendered = [(e, cells_of[id(e)]) for e in arranged] + rendered[len(entries):]
+
+        flag_revert_chains(rendered)
+        changed = sum(
+            1 for e, cells in rendered if e.commit.full in old_rows and old_rows[e.commit.full].status != cells[0]
         )
 
-    for e in pre_entries:
-        rendered.append((e, recheck_kept_row(pre_rows[e.commit.full][0].cells, e.status, e.details)))
+        lines: list[str] = []
+        counts: dict[str, Counter] = defaultdict(Counter)
+        for e, cells in rendered:
+            counts[e.upstream.name][cells[0] or "empty"] += 1
+            lines.append(format_row(cells))
 
-    # A copy that is not O / X of primary commits that are leaves its original and is placed like a secondary-only
-    # commit. Revert-chain flags only touch empty / '?' rows, so they can't change which commits are settled.
-    settled = {e.commit.full for e, cells in rendered if cells[0] in (STATUS_DONE, STATUS_SKIP)}
-    cells_of = {id(e): cells for e, cells in rendered}
-    arranged = builder.arrange(settled)
-    rendered = [(e, cells_of[id(e)]) for e in arranged] + rendered[len(entries):]
+        gone: list[str] = []
+        for row in gone_rows:
+            cells = list(row.cells)
+            if "gone from upstream" not in cells[6]:
+                cells[6] = (cells[6] + "; " if cells[6] else "") + "gone from upstream"
+            gone.append(format_row(cells))
 
-    flag_revert_chains(rendered)
-    changed = sum(
-        1 for e, cells in rendered if e.commit.full in old_rows and old_rows[e.commit.full].status != cells[0]
-    )
+        heads = ", ".join(
+            f"{u.name} `{u.ref}` @ `{git('rev-parse', '--short=10', u.ref, cwd=root).strip()}`" for u in cfg.upstreams
+        )
+        summary = ["| Upstream | O | ? | X | empty | other | total |", "|---|--:|--:|--:|--:|--:|--:|"]
+        for up in cfg.upstreams:
+            cnt = counts[up.name]
+            other = sum(v for k, v in cnt.items() if k not in (STATUS_DONE, STATUS_MAYBE, STATUS_SKIP, "empty"))
+            summary.append(
+                f"| {up.name} | {cnt[STATUS_DONE]} | {cnt[STATUS_MAYBE]} | {cnt[STATUS_SKIP]} | {cnt['empty']} | {other} | {sum(cnt.values())} |",
+            )
 
-    lines: list[str] = []
-    counts: dict[str, Counter] = defaultdict(Counter)
-    for e, cells in rendered:
-        counts[e.upstream.name][cells[0] or "empty"] += 1
-        lines.append(format_row(cells))
+        repo_wide = any(u.exclude_only_paths and u.repo_wide_min_modules for u in cfg.upstreams)
+        exclusions = [f"commits authored only by `{cfg.exclude_identity_regex}`"] if cfg.exclude_identity_regex else []
+        exclusions += [
+            f"{u.name} commits that only change {', '.join(f'`{d}`' for d in u.exclude_only_paths)}"
+            + (f" and touch fewer than {u.repo_wide_min_modules} modules" if u.repo_wide_min_modules else "")
+            for u in cfg.upstreams
+            if u.exclude_only_paths
+        ]
+        header = [
+            "# Upstream cherry-pick log",
+            "",
+            f"<!-- Generated by .claude/skills/cherrypick-log/update_cherrypick_log.py - see {README_REL}. -->",
+            "<!-- Only edit the Status and Notes columns; everything else is regenerated on every run. -->",
+            "",
+            f"Commits from main upstream **{cfg.main_upstream.name}** and additional "
+            f"{', '.join(f'**{u.name}**' for u in cfg.additional_upstreams)} since **{cfg.since}**"
+            + (f" ({'; '.join(exclusions)} excluded)" if exclusions else "")
+            + f", checked against `{cfg.target_branch}`.",
+            f"Last updated **{dt.date.today().isoformat()}** from {heads}.",
+            f"How to update / review: [{README_REL}]({README_REL}).",
+            "",
+            f"**Status:** `{STATUS_DONE}` cherry-picked · `{STATUS_MAYBE}` maybe, needs review (includes commits that "
+            f"cancel each other out, flagged by the script) · empty = not found · `{STATUS_SKIP}` won't pick (set by hand, "
+            + (f"version-bump-only commits, or a `{REPO_WIDE_MARK}` row the review found not to apply" if repo_wide else "or version-bump-only commits")
+            + f"). **Upstream** `↳ name` = copy of a {builder.primary.name} commit (named in Details), shown right above "
+            f"it, unless the {builder.primary.name} commit is `{STATUS_DONE}` / `{STATUS_SKIP}` and the copy isn't: then it "
+            "is placed like an own commit. **Details** = how pairing / status was found (regenerated); "
+            "**Notes** = yours, kept.",
+            "",
+            *summary,
+            "",
+            "## Commits",
+            "",
+            format_row(COLUMNS),
+            "|:-:|---|---|---|---|---|---|---|",
+            *lines,
+        ]
+        if gone:
+            header += ["", "## Gone from upstream", "", format_row(COLUMNS), "|:-:|---|---|---|---|---|---|---|", *gone]
 
-    gone: list[str] = []
-    for row in gone_rows:
-        cells = list(row.cells)
-        if "gone from upstream" not in cells[6]:
-            cells[6] = (cells[6] + "; " if cells[6] else "") + "gone from upstream"
-        gone.append(format_row(cells))
-
-    heads = ", ".join(
-        f"{u.name} `{u.ref}` @ `{git('rev-parse', '--short=10', u.ref, cwd=root).strip()}`" for u in cfg.upstreams
-    )
-    summary = ["| Upstream | O | ? | X | empty | other | total |", "|---|--:|--:|--:|--:|--:|--:|"]
-    for up in cfg.upstreams:
-        cnt = counts[up.name]
-        other = sum(v for k, v in cnt.items() if k not in (STATUS_DONE, STATUS_MAYBE, STATUS_SKIP, "empty"))
-        summary.append(
-            f"| {up.name} | {cnt[STATUS_DONE]} | {cnt[STATUS_MAYBE]} | {cnt[STATUS_SKIP]} | {cnt['empty']} | {other} | {sum(cnt.values())} |",
+        text = "\n".join(header) + "\n"
+        if args.dry_run:
+            print(text if args.verbose else "\n".join(summary))
+        else:
+            out.write_text(text, encoding="utf-8")
+        print(
+            f"{'(dry run) ' if args.dry_run else ''}{out}: {len(entries)} commits, "
+            f"{added} new, {changed} status changes, {len(gone)} gone, "
+            f"{differing} copies left '?' (they differ from the {builder.primary.name} commit they copy)",
+            file=sys.stderr,
         )
 
-    repo_wide = any(u.exclude_only_paths and u.repo_wide_min_modules for u in cfg.upstreams)
-    exclusions = [f"commits authored only by `{cfg.exclude_identity_regex}`"] if cfg.exclude_identity_regex else []
-    exclusions += [
-        f"{u.name} commits that only change {', '.join(f'`{d}`' for d in u.exclude_only_paths)}"
-        + (f" and touch fewer than {u.repo_wide_min_modules} modules" if u.repo_wide_min_modules else "")
-        for u in cfg.upstreams
-        if u.exclude_only_paths
-    ]
-    header = [
-        "# Upstream cherry-pick log",
-        "",
-        f"<!-- Generated by .claude/skills/cherrypick-log/update_cherrypick_log.py - see {README_REL}. -->",
-        "<!-- Only edit the Status and Notes columns; everything else is regenerated on every run. -->",
-        "",
-        f"Commits from main upstream **{cfg.main_upstream.name}** and additional "
-        f"{', '.join(f'**{u.name}**' for u in cfg.additional_upstreams)} since **{cfg.since}**"
-        + (f" ({'; '.join(exclusions)} excluded)" if exclusions else "")
-        + f", checked against `{cfg.target_branch}`.",
-        f"Last updated **{dt.date.today().isoformat()}** from {heads}.",
-        f"How to update / review: [{README_REL}]({README_REL}).",
-        "",
-        f"**Status:** `{STATUS_DONE}` cherry-picked · `{STATUS_MAYBE}` maybe, needs review (includes commits that "
-        f"cancel each other out, flagged by the script) · empty = not found · `{STATUS_SKIP}` won't pick (set by hand, "
-        + (f"version-bump-only commits, or a `{REPO_WIDE_MARK}` row the review found not to apply" if repo_wide else "or version-bump-only commits")
-        + f"). **Upstream** `↳ name` = copy of a {builder.primary.name} commit (named in Details), shown right above "
-        f"it, unless the {builder.primary.name} commit is `{STATUS_DONE}` / `{STATUS_SKIP}` and the copy isn't: then it "
-        "is placed like an own commit. **Details** = how pairing / status was found (regenerated); "
-        "**Notes** = yours, kept.",
-        "",
-        *summary,
-        "",
-        "## Commits",
-        "",
-        format_row(COLUMNS),
-        "|:-:|---|---|---|---|---|---|---|",
-        *lines,
-    ]
-    if gone:
-        header += ["", "## Gone from upstream", "", format_row(COLUMNS), "|:-:|---|---|---|---|---|---|---|", *gone]
 
-    text = "\n".join(header) + "\n"
-    if args.dry_run:
-        print(text if args.verbose else "\n".join(summary))
-    else:
-        out.write_text(text, encoding="utf-8")
-    print(
-        f"{'(dry run) ' if args.dry_run else ''}{out}: {len(entries)} commits, "
-        f"{added} new, {changed} status changes, {len(gone)} gone, "
-        f"{differing} copies left '?' (they differ from the {builder.primary.name} commit they copy)",
-        file=sys.stderr,
-    )
+    # --------------------------------------------------------------------------- uncertain / mark
 
 
-# --------------------------------------------------------------------------- uncertain / mark
+    def cmd_uncertain(root: Path, cfg: Config, args: argparse.Namespace) -> None:
+        wanted = {STATUS_MAYBE} | ({""} if args.include_empty else set())
+        title_re = re.compile(args.grep, re.I) if args.grep else None
+        details_re = re.compile(args.details, re.I) if args.details else None
+        shown = 0
+        for _, row in parse_rows(root / cfg.output):
+            if row.status not in wanted:
+                continue
+            notes = unesc(row.notes)
+            if AI_NOTE_MARK in notes and not args.include_reviewed:
+                continue
+            repo = row.cells[2].replace("↳", "").strip()
+            if args.repo and repo != args.repo:
+                continue
+            if title_re and not title_re.search(unesc(row.cells[4])):
+                continue
+            if details_re and not details_re.search(unesc(row.cells[6])):
+                continue
+            item = {
+                "status": row.status,
+                "hash": row.full,
+                "upstream": repo,
+                "copy": row.cells[2].startswith("↳"),
+                "date": row.cells[3],
+                "title": unesc(row.cells[4]),
+                "author": unesc(row.cells[5]),
+                "details": unesc(row.cells[6]),
+                "notes": notes,
+            }
+            if args.json:
+                print(json.dumps(item, ensure_ascii=False))
+            else:
+                print(f"[{item['status'] or ' '}] {row.full[:SHORT_LEN]} {repo:<12} {item['date']} {item['title']}")
+                if item["details"]:
+                    print(f"      details: {item['details']}")
+                if notes:
+                    print(f"      notes:   {notes}")
+            shown += 1
+            if args.limit and shown >= args.limit:
+                break
+        print(f"{shown} row(s)", file=sys.stderr)
 
 
-def cmd_uncertain(root: Path, cfg: Config, args: argparse.Namespace) -> None:
-    wanted = {STATUS_MAYBE} | ({""} if args.include_empty else set())
-    title_re = re.compile(args.grep, re.I) if args.grep else None
-    details_re = re.compile(args.details, re.I) if args.details else None
-    shown = 0
-    for _, row in parse_rows(root / cfg.output):
-        if row.status not in wanted:
-            continue
-        notes = unesc(row.notes)
-        if AI_NOTE_MARK in notes and not args.include_reviewed:
-            continue
-        repo = row.cells[2].replace("↳", "").strip()
-        if args.repo and repo != args.repo:
-            continue
-        if title_re and not title_re.search(unesc(row.cells[4])):
-            continue
-        if details_re and not details_re.search(unesc(row.cells[6])):
-            continue
-        item = {
-            "status": row.status,
-            "hash": row.full,
-            "upstream": repo,
-            "copy": row.cells[2].startswith("↳"),
-            "date": row.cells[3],
-            "title": unesc(row.cells[4]),
-            "author": unesc(row.cells[5]),
-            "details": unesc(row.cells[6]),
-            "notes": notes,
-        }
-        if args.json:
-            print(json.dumps(item, ensure_ascii=False))
-        else:
-            print(f"[{item['status'] or ' '}] {row.full[:SHORT_LEN]} {repo:<12} {item['date']} {item['title']}")
-            if item["details"]:
-                print(f"      details: {item['details']}")
-            if notes:
-                print(f"      notes:   {notes}")
-        shown += 1
-        if args.limit and shown >= args.limit:
-            break
-    print(f"{shown} row(s)", file=sys.stderr)
+    def mark_copy_check(root: Path, cfg: Config, row: Row) -> str:
+        """`copy_check` for a secondary row about to be marked O, from the originals its Details name.
 
-
-def mark_copy_check(root: Path, cfg: Config, row: Row) -> str:
-    """`copy_check` for a secondary row about to be marked O, from the originals its Details name.
-
-    Empty for a primary row, a row naming no original, or a commit this repo has itself: reachable from ``HEAD`` or the
-    target branch, cited by a commit on either (``cherry picked from commit …``), or being cherry-picked right now
-    (``CHERRY_PICK_HEAD``), as when the cherry-pick skill picks the secondary copy itself.
-    """
-    upstream = unesc(row.cells[2]).replace("↳", "").strip()
-    m = PICK_OF_RE.search(unesc(row.cells[6]))
-    if upstream == cfg.main_upstream.name or not m or m.group(1) != cfg.main_upstream.name:
-        return ""
-    refs = ["HEAD", cfg.target_branch]
-    if any(git_ok("merge-base", "--is-ancestor", row.full, ref, cwd=root) for ref in refs):
-        return ""
-    cite = f"--grep=cherry.picked from commit {row.full[:SHORT_LEN]}"
-    if git("log", *refs, "--format=%H", "-i", cite, "-1", cwd=root, check=False).strip():
-        return ""
-    if git("rev-parse", "-q", "--verify", "CHERRY_PICK_HEAD", cwd=root, check=False).strip() == row.full:
-        return ""
-    originals = [
-        git("rev-parse", "-q", "--verify", f"{short}^{{commit}}", cwd=root, check=False).strip()
-        for short in re.findall(r"`([0-9a-f]{7,40})`", m.group(2))
-    ]
-    if not originals or not all(originals):
-        return ""  # an original isn't fetched: nothing to compare
-    return copy_check(root, row.full, originals, cfg.main_upstream)
+        Empty for a primary row, a row naming no original, or a commit this repo has itself: reachable from ``HEAD`` or the
+        target branch, cited by a commit on either (``cherry picked from commit …``), or being cherry-picked right now
+        (``CHERRY_PICK_HEAD``), as when the cherry-pick skill picks the secondary copy itself.
+        """
+        upstream = unesc(row.cells[2]).replace("↳", "").strip()
+        m = PICK_OF_RE.search(unesc(row.cells[6]))
+        if upstream == cfg.main_upstream.name or not m or m.group(1) != cfg.main_upstream.name:
+            return ""
+        refs = ["HEAD", cfg.target_branch]
+        if any(git_ok("merge-base", "--is-ancestor", row.full, ref, cwd=root) for ref in refs):
+            return ""
+        cite = f"--grep=cherry.picked from commit {row.full[:SHORT_LEN]}"
+        if git("log", *refs, "--format=%H", "-i", cite, "-1", cwd=root, check=False).strip():
+            return ""
+        if git("rev-parse", "-q", "--verify", "CHERRY_PICK_HEAD", cwd=root, check=False).strip() == row.full:
+            return ""
+        originals = [
+            git("rev-parse", "-q", "--verify", f"{short}^{{commit}}", cwd=root, check=False).strip()
+            for short in re.findall(r"`([0-9a-f]{7,40})`", m.group(2))
+        ]
+        if not originals or not all(originals):
+            return ""  # an original isn't fetched: nothing to compare
+        return copy_check(root, row.full, originals, cfg.main_upstream)
 
 
 def cmd_mark(root: Path, cfg: Config, args: argparse.Namespace) -> None:
-    out = root / cfg.output
-    rows = [(i, r) for i, r in parse_rows(out) if r.full.startswith(args.hash.lower())]
-    if not rows:
-        sys.exit(f"no row matches {args.hash}")
-    if len(rows) > 1:
-        sys.exit(f"{args.hash} is ambiguous ({len(rows)} rows), use a longer prefix")
-    line_no, row = rows[0]
-    if row.status not in RECHECKED_STATUSES and not args.force:
-        sys.exit(f"row {row.full[:SHORT_LEN]} has status '{row.status}'; pass --force to change it")
-    cells = list(row.cells)
-    if args.status is not None:
-        cells[0] = "" if args.status == "none" else args.status
-    if args.status == STATUS_DONE and not args.no_verify:  # a note alone never changes the status
-        diff = mark_copy_check(root, cfg, row)
-        if diff:
-            cells[0] = STATUS_MAYBE
-            if diff not in unesc(cells[6]):
-                cells[6] = esc("; ".join(filter(None, [unesc(cells[6]), diff])))
-            print(
-                f"{row.full[:SHORT_LEN]}: marked '?' instead of 'O': {diff}. Check the difference, then mark it "
-                "again with --no-verify if this repo has it anyway",
-                file=sys.stderr,
-            )
-    if args.note:
-        note = esc(args.note)
-        cells[-1] = note if args.replace_note or not cells[-1] else f"{cells[-1]}; {note}"
-    text_lines = out.read_text(encoding="utf-8").splitlines()
-    text_lines[line_no] = format_row(cells)
-    out.write_text("\n".join(text_lines) + "\n", encoding="utf-8")
-    print(f"{row.full[:SHORT_LEN]}: status '{row.status}' -> '{cells[0]}'", file=sys.stderr)
+    with log_lock(root / cfg.output):
+        out = root / cfg.output
+        rows = [(i, r) for i, r in parse_rows(out) if r.full.startswith(args.hash.lower())]
+        if not rows:
+            sys.exit(f"no row matches {args.hash}")
+        if len(rows) > 1:
+            sys.exit(f"{args.hash} is ambiguous ({len(rows)} rows), use a longer prefix")
+        line_no, row = rows[0]
+        if row.status not in RECHECKED_STATUSES and not args.force:
+            sys.exit(f"row {row.full[:SHORT_LEN]} has status '{row.status}'; pass --force to change it")
+        cells = list(row.cells)
+        if args.status is not None:
+            cells[0] = "" if args.status == "none" else args.status
+        if args.status == STATUS_DONE and not args.no_verify:  # a note alone never changes the status
+            diff = mark_copy_check(root, cfg, row)
+            if diff:
+                cells[0] = STATUS_MAYBE
+                if diff not in unesc(cells[6]):
+                    cells[6] = esc("; ".join(filter(None, [unesc(cells[6]), diff])))
+                print(
+                    f"{row.full[:SHORT_LEN]}: marked '?' instead of 'O': {diff}. Check the difference, then mark it "
+                    "again with --no-verify if this repo has it anyway",
+                    file=sys.stderr,
+                )
+        if args.note:
+            note = esc(args.note)
+            cells[-1] = note if args.replace_note or not cells[-1] else f"{cells[-1]}; {note}"
+        text_lines = out.read_text(encoding="utf-8").splitlines()
+        text_lines[line_no] = format_row(cells)
+        out.write_text("\n".join(text_lines) + "\n", encoding="utf-8")
+        print(f"{row.full[:SHORT_LEN]}: status '{row.status}' -> '{cells[0]}'", file=sys.stderr)
 
 
 # --------------------------------------------------------------------------- main

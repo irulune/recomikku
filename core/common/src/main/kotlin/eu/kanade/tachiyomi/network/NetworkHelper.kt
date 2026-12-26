@@ -107,7 +107,12 @@ import kotlin.random.Random
      * Allow to download a big file with retry & resume capability because
      * normally it would get a Timeout exception.
      */
-    fun downloadFileWithResume(url: String, outputFile: File, progressListener: ProgressListener) {
+    fun downloadFileWithResume(
+        url: String,
+        outputFile: File,
+        progressListener: ProgressListener,
+        isCancelled: () -> Boolean = { false },
+    ) {
         val client = clientWithTimeOut(
             callTimeout = 120,
         )
@@ -117,6 +122,7 @@ import kotlin.random.Random
         var attempt = 0
 
         while (attempt < MAX_RETRY) {
+            if (isCancelled()) return
             try {
                 // Check how much has already been downloaded
                 downloadedBytes = outputFile.length()
@@ -129,9 +135,12 @@ import kotlin.random.Random
                 )
 
                 var failed = false
-                client.newCachelessCallWithProgress(request, progressListener).execute().use { response ->
+                val call = client.newCachelessCallWithProgress(request, progressListener)
+                call.execute().use { response ->
                     if (response.isSuccessful || response.code == 206) { // 206 indicates partial content
-                        saveResponseToFile(response, outputFile, downloadedBytes)
+                        val resumeOffset = if (response.code == 206) downloadedBytes else 0L
+                        saveResponseToFile(response, outputFile, resumeOffset, call, isCancelled)
+                        if (isCancelled()) return
                         if (response.isSuccessful) {
                             return
                         }
@@ -145,38 +154,58 @@ import kotlin.random.Random
                         failed = true
                     }
                 }
-                if (failed) exponentialBackoff(attempt - 1)
+                if (failed && !exponentialBackoff(attempt - 1, isCancelled)) return
             } catch (e: IOException) {
+                if (isCancelled()) return
                 logcat(LogPriority.ERROR) { "Download interrupted: ${e.message}. Retrying..." }
                 // Wait or handle as needed before retrying
                 attempt++
-                exponentialBackoff(attempt - 1)
+                if (!exponentialBackoff(attempt - 1, isCancelled)) return
             }
         }
         throw IOException("Max retry attempts reached.")
     }
 
     // Helper function to save data incrementally
-    private fun saveResponseToFile(response: Response, outputFile: File, startPosition: Long) {
+    private fun saveResponseToFile(
+        response: Response,
+        outputFile: File,
+        startPosition: Long,
+        call: okhttp3.Call,
+        isCancelled: () -> Boolean,
+    ) {
         val body = response.body
 
-        // Use RandomAccessFile to write from specific position
+        // Use RandomAccessFile to write from specific position (truncate if server answered 200 instead of 206)
         RandomAccessFile(outputFile, "rw").use { file ->
+            if (startPosition == 0L && file.length() > 0L) {
+                file.setLength(0L)
+            }
             file.seek(startPosition)
             body.byteStream().use { input ->
                 val buffer = ByteArray(8 * 1024)
                 var bytesRead: Int
                 while (input.read(buffer).also { bytesRead = it } != -1) {
+                    if (isCancelled()) {
+                        call.cancel()
+                        return
+                    }
                     file.write(buffer, 0, bytesRead)
                 }
             }
         }
     }
 
-    // Increment attempt and apply exponential backoff
-    private fun exponentialBackoff(attempt: Int) {
-        val backoffDelay = calculateExponentialBackoff(attempt)
-        Thread.sleep(backoffDelay)
+    // Increment attempt and apply exponential backoff; returns false if cancelled while waiting
+    private fun exponentialBackoff(attempt: Int, isCancelled: () -> Boolean): Boolean {
+        var remaining = calculateExponentialBackoff(attempt)
+        while (remaining > 0L) {
+            if (isCancelled()) return false
+            val step = remaining.coerceAtMost(250L)
+            Thread.sleep(step)
+            remaining -= step
+        }
+        return !isCancelled()
     }
 
     // Helper function to calculate exponential backoff with jitter

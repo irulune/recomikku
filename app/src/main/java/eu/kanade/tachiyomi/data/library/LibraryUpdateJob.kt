@@ -44,6 +44,7 @@ import exh.source.mangaDexSourceIds
 import exh.util.WorkerUtil
 import exh.util.nullIfBlank
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -453,7 +454,9 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
                                                 insertTrack.await(mdList.refresh(track).toDomainTrack(false)!!)
                                             }
                                         } catch (e: Exception) {
-                                            if (e is CancellationException) throw e
+                                            // KMK -->
+                                            currentCoroutineContext().ensureActive()
+                                            // KMK <--
                                             xLogE("Error adding initial track for ${manga.title}", e)
                                         }
                                     }

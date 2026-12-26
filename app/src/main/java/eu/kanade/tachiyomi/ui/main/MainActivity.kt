@@ -279,7 +279,7 @@ class MainActivity : BaseActivity() {
                 0,
             )
             val previewCurrentVersion = BuildConfig.COMMIT_COUNT.toInt()
-            var isCheckingWhatsNew by remember { mutableStateOf(false) }
+            var shouldOpenWhatsNew by rememberSaveable { mutableStateOf(false) }
 
             // Saved so the just-updated dialog survives recreation (didMigration is false then), and a
             // pending app update keeps waiting for it
@@ -425,10 +425,32 @@ class MainActivity : BaseActivity() {
                     // Upstream skips CheckForUpdates on recreation; it stays composed here so a saved
                     // pendingUpdate is still shown, and only the checks run on launch
                     isLaunch = isLaunch,
-                    isShowingWhatsNew = { showChangelog || isCheckingWhatsNew },
+                    isShowingWhatsNew = { showChangelog || shouldOpenWhatsNew },
                     // KMK <--
                 )
                 ShowOnboarding()
+
+                // KMK -->
+                LaunchedEffect(shouldOpenWhatsNew) {
+                    if (!shouldOpenWhatsNew) return@LaunchedEffect
+                    getReleaseNotes(
+                        context = context,
+                        onAvailableUpdate = { result ->
+                            val whatsNewScreen = WhatsNewScreen(
+                                currentVersion = BuildConfig.VERSION_NAME,
+                                versionName = result.release.version,
+                                changelogInfo = result.release.info,
+                                releaseLink = result.release.releaseLink,
+                            )
+                            navigator.push(whatsNewScreen)
+                            shouldOpenWhatsNew = false
+                        },
+                        onFinish = {
+                            shouldOpenWhatsNew = false
+                        },
+                    )
+                }
+                // KMK <--
             }
 
             // SY -->
@@ -448,27 +470,8 @@ class MainActivity : BaseActivity() {
                     onDismissRequest = { showChangelog = false },
                     onOpenWhatsNew = {
                         showChangelog = false
-                        if (!isCheckingWhatsNew) {
-                            // Set before launching so a pending app update waits for the What's new screen
-                            isCheckingWhatsNew = true
-                            scope.launch {
-                                getReleaseNotes(
-                                    context = context,
-                                    onAvailableUpdate = { result ->
-                                        val whatsNewScreen = WhatsNewScreen(
-                                            currentVersion = BuildConfig.VERSION_NAME,
-                                            versionName = result.release.version,
-                                            changelogInfo = result.release.info,
-                                            releaseLink = result.release.releaseLink,
-                                        )
-                                        navigator?.push(whatsNewScreen)
-                                    },
-                                    onFinish = {
-                                        isCheckingWhatsNew = false
-                                    },
-                                )
-                            }
-                        }
+                        // Set before the effect runs so a pending app update waits for the What's new screen
+                        shouldOpenWhatsNew = true
                     },
                 )
                 // KMK <--

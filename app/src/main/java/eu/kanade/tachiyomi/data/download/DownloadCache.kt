@@ -231,8 +231,17 @@ class DownloadCache(
             if (sourceDir == null) {
                 val source = sourceManager.get(manga.source) ?: return
                 val sourceUniFile = provider.findSourceDir(source) ?: return
-                sourceDir = SourceDirectory(sourceUniFile)
-                rootDownloadsDir.sourceDirs += manga.source to sourceDir
+                // KMK -->
+                sourceDir = rootDownloadsDir.sourceDirs.values.firstOrNull { it.dir?.uri == sourceUniFile.uri }
+                    ?: SourceDirectory(sourceUniFile)
+                val folderName = provider.getSourceDirName(source).lowercase()
+                val matchingIds = (
+                    getSources()
+                        .filter { provider.getSourceDirName(it).lowercase() == folderName }
+                        .map { it.id } + manga.source
+                    ).distinct()
+                rootDownloadsDir.sourceDirs += matchingIds.map { it to sourceDir }
+                // KMK <--
             }
 
             // Retrieve the cached manga directory or cache a new one

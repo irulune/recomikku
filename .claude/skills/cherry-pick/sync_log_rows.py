@@ -52,18 +52,47 @@ def split_gone(lines: list[str]) -> tuple[list[str], list[str]]:
     return lines[:at], lines[at:]
 
 
+def _lis_keys(seq: list[tuple[int, str]]) -> set[str]:
+    """Longest increasing subsequence keys by index, preserving rows whose relative order agrees."""
+    import bisect
+    tails: list[int] = []
+    tail_idx: list[int] = []
+    prev = [-1] * len(seq)
+    for i, (pos, _) in enumerate(seq):
+        j = bisect.bisect_left(tails, pos)
+        if j == len(tails):
+            tails.append(pos)
+            tail_idx.append(i)
+        else:
+            tails[j] = pos
+            tail_idx[j] = i
+        if j > 0:
+            prev[i] = tail_idx[j - 1]
+    keep: set[str] = set()
+    if tail_idx:
+        k = tail_idx[-1]
+        while k != -1:
+            keep.add(seq[k][1])
+            k = prev[k]
+    return keep
+
+
 def place(marked: list[str], updated: list[str], touched: set[str]) -> list[str]:
-    """`marked` with each touched row moved to its position in `updated`; every other row stays where it is. Only
-    the main table is reordered: the "Gone from upstream" section is kept as it is, and no row moves into it."""
+    """`marked` with each touched row moved to its position in `updated`, keeping touched rows in their computed
+    order among themselves using stable untouched anchors. Only the main table is reordered."""
     marked, gone = split_gone(marked)
     order = [key(line) for line in split_gone(updated)[0] if key(line)]
+    order_pos = {h: i for i, h in enumerate(order)}
     movable = touched & set(order)  # a touched row the update didn't list in the main table stays where it is
     rows = {key(line): line for line in marked if key(line) in movable}
     result = [line for line in marked if key(line) not in movable]
-    present = {key(line) for line in result if key(line)}
-    # where the table's rows start: every line above the first row is kept, so its index is the same in `result`
+    # Use only untouched rows that keep the same relative order in both `marked` and `updated` as anchors so
+    # moved touched rows never swap relative to each other.
+    untouched_seq = [(order_pos[key(line)], key(line)) for line in result if key(line) in order_pos]
+    anchors = _lis_keys(untouched_seq)
+    present = set(anchors)
     first_row = next((j for j, line in enumerate(marked) if key(line)), len(marked))
-    for i in range(len(order) - 1, -1, -1):  # back to front, so the row after each one is already placed
+    for i in range(len(order) - 1, -1, -1):
         h = order[i]
         if h not in movable:
             continue

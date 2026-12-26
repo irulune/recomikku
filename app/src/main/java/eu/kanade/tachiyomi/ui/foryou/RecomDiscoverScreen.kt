@@ -246,7 +246,7 @@ class RecomDiscoverScreen(private val picks: ArrayList<Pick>) : Screen() {
                                 },
                         ) {
                             AsyncImage(
-                                model = top.cover,
+                                model = meta?.extraLargeCover ?: top.cover,
                                 contentDescription = top.title,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),

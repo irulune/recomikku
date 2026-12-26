@@ -453,9 +453,9 @@ data object ForYouTab : Tab {
 }
 
 @Composable
-private fun Cover(pick: Pick, modifier: Modifier) {
+private fun Cover(pick: Pick, modifier: Modifier, url: String = pick.cover) {
     AsyncImage(
-        model = pick.cover,
+        model = url,
         contentDescription = pick.title,
         contentScale = ContentScale.Crop,
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
@@ -508,6 +508,10 @@ private fun Billboard(
             LaunchedEffect(pick.id) {
                 if (meta == null) meta = RecomMetadata.get(pick.id)
             }
+            // KMK -->
+            val hdCover = meta?.extraLargeCover ?: pick.cover
+            val heroBackdrop = if (tablet) (meta?.banner ?: hdCover) else hdCover
+            // KMK <--
 
             Box(Modifier.fillMaxSize().clipToBounds().pressable { onSelect(pick) }) {
                 Cover(
@@ -518,6 +522,7 @@ private fun Billboard(
                         scaleX = s
                         scaleY = s
                     },
+                    url = heroBackdrop,
                 )
                 Box(
                     Modifier.matchParentSize().background(
@@ -552,6 +557,7 @@ private fun Billboard(
                             .aspectRatio(2f / 3f, matchHeightConstraintsFirst = true)
                             .clip(RoundedCornerShape(20.dp))
                             .border(1.dp, outlineVariant, RoundedCornerShape(20.dp)),
+                        url = hdCover,
                     )
                 }
 

@@ -97,8 +97,8 @@ import uy.kohesive.injekt.api.get
 
 // KMK -->
 private const val EXPLORE_CACHE_TTL_MS = 30L * 24 * 60 * 60 * 1000L
-private const val EXPLORE_COVERS_PREF = "recom_explore_genre_covers_v1"
-private const val EXPLORE_RESULTS_PREF = "recom_explore_results_v1"
+private const val EXPLORE_COVERS_PREF = "recom_explore_genre_covers_v2"
+private const val EXPLORE_RESULTS_PREF = "recom_explore_results_v2"
 private const val EXPLORE_RESULTS_MAX_ENTRIES = 40
 
 private val exploreJson = Json { ignoreUnknownKeys = true }
@@ -229,7 +229,7 @@ private suspend fun search(
 ): Pair<List<Found>, Boolean> = withIOContext {
     val query = "query(\$p:Int,\$s:String,\$g:String,\$c:CountryCode,\$st:MediaStatus,\$o:[MediaSort])" +
         "{Page(page:\$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,isAdult:false,search:\$s," +
-        "genre:\$g,countryOfOrigin:\$c,status:\$st,sort:\$o){id title{english romaji}coverImage{large}}}}"
+        "genre:\$g,countryOfOrigin:\$c,status:\$st,sort:\$o){id title{english romaji}coverImage{extraLarge large}}}}"
     val body = buildJsonObject {
         put("query", query)
         putJsonObject("variables") {
@@ -249,11 +249,13 @@ private suspend fun search(
         val items = result.getValue("media").jsonArray.map {
             val media = it.jsonObject
             val title = media.getValue("title").jsonObject
+            val img = media.getValue("coverImage").jsonObject
             Found(
                 id = media.getValue("id").jsonPrimitive.content,
                 title = title["english"]?.jsonPrimitive?.content?.takeIf { name -> name != "null" }
                     ?: title.getValue("romaji").jsonPrimitive.content,
-                cover = media.getValue("coverImage").jsonObject.getValue("large").jsonPrimitive.content,
+                cover = img["extraLarge"]?.jsonPrimitive?.content?.takeIf { url -> url != "null" }
+                    ?: img.getValue("large").jsonPrimitive.content,
             )
         }
         val more = result.getValue("pageInfo").jsonObject.getValue("hasNextPage").jsonPrimitive.content == "true"
@@ -271,7 +273,7 @@ private const val DEFAULT_TINT = 0xFF8F86D8.toInt()
 private suspend fun genreCovers(): Map<String, GenreCover> = withIOContext {
     val query = genres.withIndex().joinToString(prefix = "{", separator = "", postfix = "}") { (i, genre) ->
         "g$i:Page(perPage:8){media(type:MANGA,isAdult:false,genre:\"$genre\",sort:POPULARITY_DESC)" +
-            "{id coverImage{large color}}}"
+            "{id bannerImage coverImage{extraLarge large color}}}"
     }
     val body = buildJsonObject { put("query", query) }.toString().toRequestBody("application/json".toMediaType())
     val request = Request.Builder().url("https://graphql.anilist.co").post(body).build()
@@ -288,7 +290,11 @@ private suspend fun genreCovers(): Map<String, GenreCover> = withIOContext {
                 used += pick.getValue("id").jsonPrimitive.content
                 val image = pick.getValue("coverImage").jsonObject
                 val color = runCatching { image.getValue("color").jsonPrimitive.content.toColorInt() }
-                put(genre, GenreCover(image.getValue("large").jsonPrimitive.content, color.getOrDefault(DEFAULT_TINT)))
+                val banner = pick["bannerImage"]?.jsonPrimitive?.content?.takeIf { it != "null" && it.isNotBlank() }
+                val coverUrl = banner
+                    ?: image["extraLarge"]?.jsonPrimitive?.content?.takeIf { it != "null" }
+                    ?: image.getValue("large").jsonPrimitive.content
+                put(genre, GenreCover(coverUrl, color.getOrDefault(DEFAULT_TINT)))
             }
         }
     }

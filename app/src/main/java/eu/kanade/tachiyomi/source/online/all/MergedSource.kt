@@ -11,6 +11,8 @@ import eu.kanade.tachiyomi.source.model.copy
 import eu.kanade.tachiyomi.source.online.HttpSource
 import exh.source.MERGED_SOURCE_ID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.supervisorScope
@@ -143,7 +145,9 @@ class MergedSource : HttpSource() {
                                         emptyList()
                                     }
                                 } catch (e: Exception) {
-                                    if (e is CancellationException) throw e
+                                    // KMK -->
+                                    currentCoroutineContext().ensureActive()
+                                    // KMK <--
                                     exception = e
                                     emptyList()
                                 }

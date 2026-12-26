@@ -21,7 +21,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.source.service.SourceManager
 import uy.kohesive.injekt.injectLazy
-import java.security.MessageDigest
+import exh.source.SUWAYOMI_IDS
 
 class SuwayomiApi(private val trackId: Long) {
 
@@ -182,11 +182,9 @@ class SuwayomiApi(private val trackId: Long) {
         return getTrackSearch(track.remote_id)
     }
 
-    private val sourceId by lazy {
-        val key = "tachidesk/en/1"
-        val bytes = MessageDigest.getInstance("MD5").digest(key.toByteArray())
-        (0..7).map { bytes[it].toLong() and 0xff shl 8 * (7 - it) }.reduce(Long::or) and Long.MAX_VALUE
-    }
+    // KMK -->
+    private val sourceId = SUWAYOMI_IDS.single()
+    // KMK <--
 
     companion object {
         private val MangaFragment = """

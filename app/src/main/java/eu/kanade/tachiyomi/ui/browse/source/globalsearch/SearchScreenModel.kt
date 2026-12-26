@@ -177,6 +177,10 @@ abstract class SearchScreenModel(
         preferences.globalSearchFilterState.toggle()
     }
 
+    // KMK -->
+    private var pendingResults: Channel<Pair<Source, SearchItemResult>>? = null
+    // KMK <--
+
     fun search() {
         val query = state.value.searchQuery
         val sourceFilter = state.value.sourceFilter
@@ -192,13 +196,20 @@ abstract class SearchScreenModel(
         searchJob?.cancel()
         // KMK -->
         val searchId = ++lastSearchId
+        val drainedResults = mutableMapOf<Source, SearchItemResult>()
+        pendingResults?.let { channel ->
+            while (true) {
+                drainedResults += channel.tryReceive().getOrNull() ?: break
+            }
+            pendingResults = null
+        }
         // KMK <--
 
         val sources = getSelectedSources()
 
         // Reuse previous results if possible
         if (sameQuery) {
-            val existingResults = state.value.items
+            val existingResults = state.value.items + drainedResults
             updateItems(
                 sources
                     .associateWith { existingResults[it] ?: SearchItemResult.Loading }
@@ -222,6 +233,7 @@ abstract class SearchScreenModel(
             // KMK -->
             // Sources hand their results to a single collector, which adds them to the state in batches
             val results = Channel<Pair<Source, SearchItemResult>>(Channel.UNLIMITED)
+            pendingResults = results
             launch { collectResults(results, searchId) }
             // KMK <--
             sources.map { source ->
