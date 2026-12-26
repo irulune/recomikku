@@ -26,7 +26,7 @@ Everything else comes from Komikku: sources through extensions, library categori
 
 ## Install
 
-1. Get the APK from the [download page](https://getrecom.vercel.app/download) or [Releases](https://github.com/irulune/recomikku/releases/latest).
+1. Get the APK from the [download page](https://getrecom.vercel.app/download) or [Releases](https://github.com/recomik/recomikku/releases/latest).
 2. Open it and allow your browser to install apps.
 
 Requires Android 8.0 or newer. If Android refuses to install an update over an older build, back up first (More, Data and storage), uninstall, install the new one and restore.

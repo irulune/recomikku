@@ -28,7 +28,7 @@ You agree that you will **not**:
 1. Use Recomikku for any unlawful purpose or to violate copyright, intellectual property, or privacy laws.
 2. Attempt to abuse, disrupt, scrape excessively, overload, or gain unauthorized access to Recom (`getrecom.vercel.app`), Supabase, AniList, GitHub, or any third-party service.
 3. Reverse-engineer, exploit, or bypass authentication/rate limits of optional cloud services.
-4. Distribute modified APKs falsely claiming to be official builds from `irulune/recomikku`.
+4. Distribute modified APKs falsely claiming to be official builds from `recomik/recomikku`.
 5. Submit malicious code, spam, illegal content, or leaked credentials via GitHub issues or pull requests.
 
 ---
@@ -77,4 +77,4 @@ We may revise these Terms of Use at any time by updating this file in the reposi
 
 ## 10. Contact
 
-Questions regarding these terms may be opened at [`https://github.com/irulune/recomikku/issues`](https://github.com/irulune/recomikku/issues).
+Questions regarding these terms may be opened at [`https://github.com/recomik/recomikku/issues`](https://github.com/recomik/recomikku/issues).
